@@ -25,6 +25,9 @@ MediaViewer.exe
 # Agent SDD scratch (briefs, review packages). Keep docs/superpowers for specs/plans.
 .superpowers/
 
+# Local TODO canvas tool (standalone analogue of the Cursor canvas; sidecar lives outside the repo)
+tools/todo-canvas/
+
 # Real site adapters stay local / private; only example/ is tracked.
 adapters/*
 !adapters/README.md
