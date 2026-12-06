@@ -634,6 +634,7 @@ def create_tag(
     deleted = db.query(Tag).filter(Tag.name == normalized, Tag.is_deleted.is_(True)).first()
     if deleted:
         deleted.is_deleted = False
+        deleted.keybind = None
         set_tag_group_ids(db, deleted, ids)
         assign_new_tag_sort_order(db, deleted, sort_order)
         return deleted
@@ -694,6 +695,7 @@ def merge_tags(db: Session, source_ids: list[int], target_id: int | None, new_na
             db.add(TagAlias(alias_tag_id=canonical_source.id, canonical_tag_id=target.id))
 
         canonical_source.is_deleted = True
+        canonical_source.keybind = None
 
     db.flush()
     return target
@@ -756,6 +758,7 @@ def soft_delete_tag(db: Session, tag_id: int) -> None:
     ).delete(synchronize_session=False)
 
     tag.is_deleted = True
+    tag.keybind = None
     db.flush()
 
     peers = _active_tags_in_group(db, group_id)

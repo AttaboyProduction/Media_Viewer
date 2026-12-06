@@ -26,6 +26,7 @@ _TAG_GROUP_COLUMNS = {
 _TAG_COLUMNS = {
     "sort_order": "ALTER TABLE tags ADD COLUMN sort_order INTEGER NOT NULL DEFAULT 0",
     "usage_count": "ALTER TABLE tags ADD COLUMN usage_count INTEGER NOT NULL DEFAULT 0",
+    "keybind": "ALTER TABLE tags ADD COLUMN keybind VARCHAR(32)",
 }
 
 

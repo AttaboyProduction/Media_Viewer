@@ -47,6 +47,7 @@ class Tag(Base):
     is_deleted: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
     sort_order: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     usage_count: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    keybind: Mapped[str | None] = mapped_column(String(32), nullable=True)
 
     group: Mapped[TagGroup | None] = relationship(back_populates="tags")
     group_links: Mapped[list["TagGroupLink"]] = relationship(

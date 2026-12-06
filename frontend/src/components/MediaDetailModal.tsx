@@ -7,9 +7,11 @@ import {
   fetchAppSettings,
   fetchDuplicateGroup,
   fetchMediaById,
+  fetchTags,
   refreshMediaTags,
   rescrapeMedia,
   setRating,
+  updateMediaTags,
   updateMediaUrls,
 } from '../api/client'
 import ContentHideMedia from './ContentHideMedia'
@@ -28,7 +30,15 @@ import {
   shouldSkipKeyboardChord,
   shouldSkipKeyboardShortcut,
 } from '../utils/keyboardTarget'
+import { eventMatchesKeybind } from '../utils/keybind'
+import { isKeyboardTypingTarget } from '../utils/keyboardTarget'
 import { formatFileSize, formatPixelSize } from '../utils/mediaViewerActions'
+import type { MediaItem } from '../types'
+
+function isKeyboardTypingTargetEvent(e: KeyboardEvent): boolean {
+  if (isKeyboardTypingTarget(e.target)) return true
+  return typeof document !== 'undefined' && isKeyboardTypingTarget(document.activeElement)
+}
 
 interface Props {
   mediaId: number
@@ -112,6 +122,31 @@ export default function MediaDetailModal({
     queryFn: () => fetchMediaById(mediaId),
   })
   const contentLocked = media ? isLocked(media) : false
+  const { data: keybindTags = [] } = useQuery({
+    queryKey: ['tags'],
+    queryFn: fetchTags,
+    staleTime: 30_000,
+  })
+  /** Transient centered message for keybind toggles, e.g. "tag added". */
+  const [keybindFlash, setKeybindFlash] = useState<string | null>(null)
+  const keybindFlashTimerRef = useRef<number | undefined>(undefined)
+  const showKeybindFlash = useCallback((message: string) => {
+    setKeybindFlash(message)
+    if (keybindFlashTimerRef.current) {
+      window.clearTimeout(keybindFlashTimerRef.current)
+    }
+    keybindFlashTimerRef.current = window.setTimeout(() => setKeybindFlash(null), 1500)
+  }, [])
+  useEffect(
+    () => () => {
+      if (keybindFlashTimerRef.current) {
+        window.clearTimeout(keybindFlashTimerRef.current)
+      }
+    },
+    [],
+  )
+  const keybindTagsRef = useRef(keybindTags)
+  keybindTagsRef.current = keybindTags
   const { data: related } = useQuery({
     queryKey: ['duplicate-group', mediaId],
     queryFn: () => fetchDuplicateGroup(mediaId),
@@ -143,6 +178,17 @@ export default function MediaDetailModal({
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['media'] })
       queryClient.invalidateQueries({ queryKey: ['tags'] })
+    },
+  })
+  /** keybind value -> tag name the press resolved to; set before the request fires. */
+  const keybindMutation = useMutation({
+    mutationFn: ({ add, remove, label }: { add: string[]; remove: string[]; label: string }) =>
+      updateMediaTags(mediaId, add, remove).then((updated) => ({ ...updated, label })),
+    onSuccess: (updated) => {
+      queryClient.setQueryData(['media', mediaId], updated)
+      queryClient.invalidateQueries({ queryKey: ['media'] })
+      queryClient.invalidateQueries({ queryKey: ['tags'] })
+      showKeybindFlash(updated.label)
     },
   })
   const urlsMutation = useMutation({
@@ -271,6 +317,22 @@ export default function MediaDetailModal({
     void step('next')
   }
 
+  const toggleKeybindTag = useCallback(
+    (tag: { id: number; name: string; keybind: string | null }) => {
+      const current = queryClient.getQueryData<MediaItem>(['media', mediaId])
+      if (!current) return
+      const has = current.tags.some((t) => t.name === tag.name)
+      const add = has ? [] : [tag.name]
+      const remove = has ? [tag.name] : []
+      void keybindMutation.mutate({
+        add,
+        remove,
+        label: `${tag.name} ${has ? 'removed' : 'added'}`,
+      })
+    },
+    [mediaId, queryClient],
+  )
+
   useEffect(() => {
     return registerEscapeHandler(() => {
       if (expanded) {
@@ -315,6 +377,17 @@ export default function MediaDetailModal({
         void promptDiscard()
         return
       }
+      // Tag keybinds run before the modifier guard: Ctrl/Alt chords are valid keybinds.
+      if (!e.repeat && !isKeyboardTypingTargetEvent(e)) {
+        for (const tag of keybindTagsRef.current) {
+          if (tag.keybind && eventMatchesKeybind(e, tag.keybind)) {
+            e.preventDefault()
+            e.stopPropagation()
+            void toggleKeybindTag(tag)
+            return
+          }
+        }
+      }
       if (shouldSkipKeyboardShortcut(e)) return
       if (e.key === 'f' || e.key === 'F') {
         e.preventDefault()
@@ -350,7 +423,16 @@ export default function MediaDetailModal({
     }
     window.addEventListener('keydown', onKey, true)
     return () => window.removeEventListener('keydown', onKey, true)
-  }, [canPrev, canNext, navBusy, step, promptDeletePermanent, promptDiscard, stackElevated])
+  }, [
+    canPrev,
+    canNext,
+    navBusy,
+    step,
+    promptDeletePermanent,
+    promptDiscard,
+    stackElevated,
+    toggleKeybindTag,
+  ])
 
   useHorizontalWheelNav(
     backdropRef,
@@ -579,6 +661,7 @@ export default function MediaDetailModal({
       onClick={onClose}
     >
       {mediaControls}
+      {keybindFlash && <div className="keybind-flash">{keybindFlash}</div>}
       <button
         type="button"
         className="modal-viewer-close"

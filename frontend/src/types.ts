@@ -65,6 +65,7 @@ export interface Tag {
   usage_count: number
   is_deleted: boolean
   sort_order: number
+  keybind: string | null
 }
 
 export type ScrapeFilterType =

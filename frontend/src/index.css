@@ -3732,6 +3732,53 @@ tr.selected {
   color: inherit;
 }
 
+.keybind-flash {
+  position: fixed;
+  top: 50%;
+  left: 50%;
+  transform: translate(-50%, -50%);
+  z-index: 200;
+  padding: 0.6rem 1.2rem;
+  border-radius: 8px;
+  background: var(--bg-elevated);
+  border: 1px solid var(--border);
+  color: var(--text-strong);
+  font-size: 1rem;
+  font-weight: 600;
+  opacity: 0.85;
+  pointer-events: none;
+  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.35);
+}
+
+.keybind-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  flex-wrap: wrap;
+}
+
+.keybind-cell kbd {
+  font-family: inherit;
+  font-size: 0.8rem;
+  font-weight: 600;
+  padding: 0.1rem 0.4rem;
+  border: 1px solid var(--border-input);
+  border-radius: 4px;
+  background: var(--bg-muted);
+  color: var(--text-primary);
+}
+
+.keybind-capturing {
+  color: var(--text-link);
+  font-size: 0.85rem;
+  font-style: italic;
+}
+
+.keybind-error {
+  color: var(--text-error);
+  font-size: 0.8rem;
+}
+
 @media (max-width: 800px) {
   .viewer-with-sidebar {
     grid-template-columns: 1fr;

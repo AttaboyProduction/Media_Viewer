@@ -244,6 +244,7 @@ export function patchTag(
     replace_group?: { from_id: number; to_id: number }
     color_override?: string | null
     sort_order?: number
+    keybind?: string | null
   },
 ) {
   return request<Tag>(`/tags/${id}`, {

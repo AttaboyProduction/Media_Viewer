@@ -22,6 +22,12 @@ import { useSaveFeedback, withSavedFeedback } from '../context/SaveFeedbackConte
 import { useConfirm } from '../context/ConfirmContext'
 import PaginationBar from '../components/list/PaginationBar'
 import type { Tag } from '../types'
+import {
+  formatKeybindDisplay,
+  isReservedKeybindKey,
+  keybindKeyFromEvent,
+  formatKeybindSpec,
+} from '../utils/keybind'
 import { paginationTotalPages } from '../utils/pagination'
 import { applyDenseMoveSortOrder, dropPlacementFromPointer, reorderIdsWithPlacement, setRowDragImage, sortOrderForDrop, type DropPlacement } from '../utils/rowReorder'
 import { sortTags } from '../utils/tagSort'
@@ -40,6 +46,128 @@ function AliasChips({ tag }: { tag: Tag }) {
           tag={{ name, color: tag.color, group: tag.group, is_manual: false }}
         />
       ))}
+    </span>
+  )
+}
+
+interface KeybindCellProps {
+  tag: Tag
+  /** All loaded tags: used to reject a key another tag already holds. */
+  tags: Tag[]
+  onAssign: (tag: Tag, keybind: string) => Promise<unknown>
+  onClear: (tag: Tag) => Promise<unknown>
+}
+
+function KeybindCell({ tag, tags, onAssign, onClear }: KeybindCellProps) {
+  const [capturing, setCapturing] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+
+  useEffect(() => {
+    if (!capturing) return
+    const onKey = (e: KeyboardEvent) => {
+      e.preventDefault()
+      e.stopPropagation()
+      if (e.key === 'Escape') {
+        setCapturing(false)
+        setError(null)
+        return
+      }
+      if (e.key === 'Backspace') {
+        setCapturing(false)
+        setError(null)
+        void onClear(tag)
+        return
+      }
+      if (['Control', 'Shift', 'Alt', 'Meta'].includes(e.key)) return
+      const capturedKey = keybindKeyFromEvent(e)
+      if (!capturedKey) return
+      const hasModifier = e.ctrlKey || e.altKey
+      if (isReservedKeybindKey(capturedKey, hasModifier)) {
+        setError(`"${capturedKey}" is reserved for the viewer`)
+        return
+      }
+      const keybind = formatKeybindSpec({
+        key: capturedKey,
+        ctrl: e.ctrlKey,
+        shift: e.shiftKey,
+        alt: e.altKey,
+      })
+      const other = tags.find((t) => t.id !== tag.id && t.keybind === keybind)
+      if (other) {
+        setError(`Already used by "${other.name}"`)
+        return
+      }
+      if (keybind === tag.keybind) {
+        setCapturing(false)
+        setError(null)
+        return
+      }
+      setCapturing(false)
+      setError(null)
+      void onAssign(tag, keybind).catch((err: unknown) => {
+        setError(err instanceof Error ? err.message : 'Failed to save key')
+      })
+    }
+    window.addEventListener('keydown', onKey, true)
+    return () => window.removeEventListener('keydown', onKey, true)
+  }, [capturing, tag, tags, onAssign, onClear])
+
+  if (capturing) {
+    return (
+      <span className="keybind-cell">
+        <span className="keybind-capturing">Press a key… (Esc cancels)</span>
+        {error && <span className="keybind-error">{error}</span>}
+      </span>
+    )
+  }
+
+  if (!tag.keybind) {
+    return (
+      <span className="keybind-cell">
+        <button
+          type="button"
+          className="btn btn-small"
+          onClick={() => {
+            setError(null)
+            setCapturing(true)
+          }}
+          title="Assign a keyboard shortcut for this tag"
+        >
+          Set key
+        </button>
+        {error && <span className="keybind-error">{error}</span>}
+      </span>
+    )
+  }
+
+  return (
+    <span className="keybind-cell">
+      <button
+        type="button"
+        className="btn btn-small"
+        onClick={() => {
+          setError(null)
+          setCapturing(true)
+        }}
+        title="Change this key"
+      >
+        <kbd>{formatKeybindDisplay(tag.keybind)}</kbd>
+      </button>
+      <button
+        type="button"
+        className="btn btn-small btn-danger keybind-clear"
+        onClick={() => {
+          setError(null)
+          void onClear(tag).catch((err: unknown) => {
+            setError(err instanceof Error ? err.message : 'Failed to clear key')
+          })
+        }}
+        title="Remove this key"
+        aria-label={`Remove key ${formatKeybindDisplay(tag.keybind)} from ${tag.name}`}
+      >
+        ×
+      </button>
+      {error && <span className="keybind-error">{error}</span>}
     </span>
   )
 }
@@ -201,6 +329,7 @@ export default function TagsPage() {
                 <th>Preview</th>
                 <th>Groups</th>
                 <th>Usage</th>
+                <th>Key</th>
                 <th>Aliases</th>
                 <th></th>
               </tr>
@@ -330,6 +459,18 @@ export default function TagsPage() {
                     />
                   </td>
                   <td>{tag.usage_count}</td>
+                  <td>
+                    <KeybindCell
+                      tag={tag}
+                      tags={tags}
+                      onAssign={async (target, keybind) => {
+                        await saveAndInvalidate(() => patchTag(target.id, { keybind }))
+                      }}
+                      onClear={async (target) => {
+                        await saveAndInvalidate(() => patchTag(target.id, { keybind: '' }))
+                      }}
+                    />
+                  </td>
                   <td>
                     <AliasChips tag={tag} />
                   </td>

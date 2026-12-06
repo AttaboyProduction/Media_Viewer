@@ -85,6 +85,7 @@ def build_tag_out(db: Session, tag: Tag) -> TagOut:
         usage_count=usage_count,
         is_deleted=canonical.is_deleted,
         sort_order=canonical.sort_order,
+        keybind=canonical.keybind,
     )
 
 
@@ -145,6 +146,7 @@ def list_tags(include_deleted: bool = False, db: Session = Depends(get_db)) -> l
                 usage_count=int(usage_counts.get(canonical.id, 0)),
                 is_deleted=canonical.is_deleted,
                 sort_order=canonical.sort_order,
+                keybind=canonical.keybind,
             )
         )
 
@@ -247,6 +249,25 @@ def patch_tag(tag_id: int, payload: TagPatchRequest, db: Session = Depends(get_d
 
     if payload.color_override is not None:
         tag.color_override = payload.color_override or None
+
+    if payload.keybind is not None:
+        normalized = payload.keybind.strip()
+        if normalized:
+            conflict = (
+                db.query(Tag)
+                .filter(
+                    Tag.keybind == normalized,
+                    Tag.id != tag.id,
+                    Tag.is_deleted.is_(False),
+                )
+                .first()
+            )
+            if conflict:
+                raise HTTPException(
+                    status_code=409,
+                    detail=f"Key {normalized} is already assigned to tag '{conflict.name}'",
+                )
+        tag.keybind = normalized or None
 
     group_changed = tag.group_id != old_group_id
     if payload.sort_order is not None:

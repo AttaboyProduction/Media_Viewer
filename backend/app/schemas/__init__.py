@@ -26,6 +26,7 @@ class TagOut(BaseModel):
     usage_count: int = 0
     is_deleted: bool = False
     sort_order: int = 0
+    keybind: str | None = None
 
     model_config = {"from_attributes": True}
 
@@ -172,6 +173,7 @@ class TagPatchRequest(BaseModel):
     replace_group: TagGroupReplaceRequest | None = None
     color_override: str | None = None
     sort_order: int | None = None
+    keybind: str | None = None
 
 
 class TagGroupPatchRequest(BaseModel):
