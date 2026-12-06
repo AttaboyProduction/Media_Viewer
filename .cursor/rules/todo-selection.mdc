@@ -19,7 +19,7 @@ When the user asks to work on todos, selected items, or this list:
 1. Read `todo.canvas.data.json` if it exists.
 2. Find the `itemFlags` object (top-level or nested under a `state`/`keys` bag — use whichever shape the sidecar actually has).
 3. **Selected** = any id whose flags have `work: true` and not `done: true`.
-4. Match those ids to item text in the canvas seed `ITEMS` array, plus any `addedItems` in the sidecar (skip `removedIds`). Fall back to `TODO.md` for wording.
+4. Match those ids to item text in the canvas seed `ITEMS` array, plus added todos from the sidecar: prefer `itemQueue.addedItems` when present, else top-level `addedItems` (skip `removedIds`). Order uses `itemQueue.itemOrder` when present, else `itemOrder`. Fall back to `TODO.md` for wording.
 5. Implement **only** the selected items.
 
 If the sidecar is missing or has no `work: true` entries, fall back to `TODO.md`:
