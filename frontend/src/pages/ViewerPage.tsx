@@ -61,6 +61,13 @@ function cursorFromSearch(params: URLSearchParams): number | null {
   return Number.isFinite(n) && n > 0 ? Math.floor(n) : null
 }
 
+function postIdFromSearch(params: URLSearchParams): number | null {
+  const raw = params.get('post')
+  if (!raw) return null
+  const n = Number(raw)
+  return Number.isFinite(n) && n > 0 ? Math.floor(n) : null
+}
+
 /** Stable across pages/refetch until Random is chosen again or the page reloads. */
 function newRandomSeed(): number {
   const value = (Math.floor(Math.random() * 0xffffffff) >>> 0) || 1
@@ -218,7 +225,9 @@ export default function ViewerPage() {
     seed: 0,
   })
   const [hideExcluded, setHideExcluded] = useState<boolean | null>(null)
-  const [selectedId, setSelectedId] = useState<number | null>(null)
+  const [selectedId, setSelectedId] = useState<number | null>(() =>
+    postIdFromSearch(searchParams),
+  )
   const detailListIndexRef = useRef<number | null>(null)
 
   const applyDefaults = useCallback((s: typeof prefs) => {
@@ -616,6 +625,15 @@ export default function ViewerPage() {
     if (next.toString() === searchParams.toString()) return
     setSearchParams(next, { replace: true })
   }, [page, listCursor, sort, searchParams, setSearchParams])
+
+  // Reflect the open media viewer in the address bar as ?post=<db id>.
+  useEffect(() => {
+    const next = new URLSearchParams(searchParams)
+    if (selectedId != null) next.set('post', String(selectedId))
+    else next.delete('post')
+    if (next.toString() === searchParams.toString()) return
+    setSearchParams(next, { replace: true })
+  }, [selectedId, searchParams, setSearchParams])
 
   const toggleSelectMode = () => {
     if (!selectMode) setSelectedId(null)
