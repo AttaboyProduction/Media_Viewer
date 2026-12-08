@@ -155,7 +155,10 @@ export default function ViewerTagSidebar({
             <div className="viewer-tag-groups">
               {ordered.map(([key, group]) => {
                 const ranked = [...group.rows].sort(
-                  (a, b) => b.count - a.count || a.name.localeCompare(b.name),
+                  (a, b) =>
+                    Number(selected.has(b.name)) - Number(selected.has(a.name)) ||
+                    b.count - a.count ||
+                    a.name.localeCompare(b.name),
                 )
                 const expanded = filtersActive || openGroups.has(key)
                 const visible = expanded ? ranked : ranked.slice(0, PER_GROUP)
