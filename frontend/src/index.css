@@ -768,7 +768,7 @@ button {
 
 .tag-groups-cell {
   overflow: visible;
-  vertical-align: top;
+  vertical-align: middle;
 }
 
 .table-wrap.table-wrap-tag-groups {
