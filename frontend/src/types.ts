@@ -60,6 +60,7 @@ export interface Tag {
   group: TagGroup | null
   groups: TagGroup[]
   aliases: string[]
+  alias_ids?: number[]
   color: string
   alias_of: string | null
   usage_count: number

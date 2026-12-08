@@ -19,6 +19,8 @@ function tagToChip(tag: Tag): TagChipData {
 interface BaseProps {
   tags: Tag[]
   emptyMessage?: string
+  /** Cap for the revealed list (grows with content, bounded by the screen). */
+  expandedMaxHeight?: string
 }
 
 interface MultiProps extends BaseProps {
@@ -36,7 +38,7 @@ interface SingleProps extends BaseProps {
 type Props = MultiProps | SingleProps
 
 export default function CollapsibleTagChipSelectList(props: Props) {
-  const { tags, emptyMessage = 'No tags match' } = props
+  const { tags, emptyMessage = 'No tags match', expandedMaxHeight } = props
   const [expanded, setExpanded] = useState(false)
   const [canCollapse, setCanCollapse] = useState(false)
   const panelRef = useRef<HTMLDivElement>(null)
@@ -94,7 +96,13 @@ export default function CollapsibleTagChipSelectList(props: Props) {
       <div
         ref={panelRef}
         className={`tag-filter-panel tag-chip-select-inner${expanded ? '' : ' collapsed'}`}
-        style={expanded ? undefined : { maxHeight: TWO_LINE_MAX_HEIGHT }}
+        style={
+          expanded
+            ? expandedMaxHeight
+              ? { maxHeight: expandedMaxHeight, overflowY: 'auto' }
+              : undefined
+            : { maxHeight: TWO_LINE_MAX_HEIGHT }
+        }
       >
         {renderedTags.map((tag) => (
           <TagChip

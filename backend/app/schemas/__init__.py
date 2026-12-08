@@ -21,6 +21,7 @@ class TagOut(BaseModel):
     group: TagGroupOut | None
     groups: list[TagGroupOut] = Field(default_factory=list)
     aliases: list[str] = Field(default_factory=list)
+    alias_ids: list[int] = Field(default_factory=list)
     color: str
     alias_of: str | None = None
     usage_count: int = 0

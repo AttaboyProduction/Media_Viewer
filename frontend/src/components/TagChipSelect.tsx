@@ -42,6 +42,8 @@ interface MultiProps {
   /** Suggest list floats under the search field (scrape filters). */
   suggestOverlay?: boolean
   panelClassName?: string
+  /** Cap for the revealed chip list (list grows with content but stays bounded by it). */
+  expandedMaxHeight?: string
 }
 
 export function SearchableTagMultiSelect({
@@ -60,6 +62,7 @@ export function SearchableTagMultiSelect({
   pinnedSearch = false,
   suggestOverlay = false,
   panelClassName,
+  expandedMaxHeight,
 }: MultiProps) {
   const { data: appSettings } = useQuery({
     queryKey: ['app-settings'],
@@ -73,6 +76,11 @@ export function SearchableTagMultiSelect({
   const candidates = useMemo(
     () => tags.filter((t) => !excluded.has(t.id)),
     [tags, excluded],
+  )
+
+  const searchPool = useMemo(
+    () => (searchCatalog ?? tags).filter((t) => !excluded.has(t.id)),
+    [searchCatalog, tags, excluded],
   )
 
   const { list, panel } = useMemo(
@@ -108,7 +116,7 @@ export function SearchableTagMultiSelect({
       )}
       <TagListSearch
         items={list}
-        searchCatalog={searchCatalog ?? tags}
+        searchCatalog={searchPool}
         separateGroupSearch={separateGroupSearch}
         pinnedSearch={pinnedSearch}
         suggestOverlay={suggestOverlay}
@@ -136,6 +144,7 @@ export function SearchableTagMultiSelect({
               tags={filteredList}
               selectedIds={selectedIds}
               onChange={onChange}
+              expandedMaxHeight={expandedMaxHeight}
               emptyMessage={
                 panel.length > 0 && list.length === 0 && !filtersActive
                   ? 'All matching tags are selected'

@@ -688,6 +688,44 @@ button {
   position: relative;
 }
 
+.tag-alias-col {
+  width: 40%;
+}
+
+.tag-alias-cell {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.15rem;
+  position: relative;
+  width: 100%;
+  max-width: none;
+}
+
+.tag-delete-col {
+  width: 1%;
+  max-width: 80px;
+  padding: 0.25rem 0.4rem;
+  white-space: nowrap;
+}
+
+.tag-alias-add-menu {
+  background: var(--bg-menu);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  box-shadow: 0 8px 24px var(--bg-overlay);
+  padding: 0.5rem;
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+}
+
+.tag-alias-menu-hint {
+  font-size: 0.72rem;
+  color: var(--text-muted);
+  padding: 0 0.15rem 0.1rem;
+}
+
 .tag-group-add-wrap {
   position: relative;
   flex: 0 0 auto;

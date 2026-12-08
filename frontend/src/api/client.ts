@@ -235,6 +235,12 @@ export function aliasTagsBatch(alias_ids: number[], canonical_id: number) {
   })
 }
 
+export function removeTagAlias(alias_id: number) {
+  return request<Tag>(`/tags/alias/${alias_id}`, {
+    method: 'DELETE',
+  })
+}
+
 export function patchTag(
   id: number,
   data: {

@@ -741,6 +741,14 @@ def set_tag_alias(db: Session, alias_id: int, canonical_id: int) -> None:
     db.flush()
 
 
+def remove_tag_alias(db: Session, alias_id: int) -> None:
+    link = db.query(TagAlias).filter(TagAlias.alias_tag_id == alias_id).first()
+    if not link:
+        raise ValueError("Alias link not found")
+    db.delete(link)
+    db.flush()
+
+
 def soft_delete_tag(db: Session, tag_id: int) -> None:
     tag = db.query(Tag).filter(Tag.id == tag_id, Tag.is_deleted.is_(False)).first()
     if not tag:

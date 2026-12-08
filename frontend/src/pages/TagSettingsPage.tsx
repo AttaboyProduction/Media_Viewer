@@ -2,7 +2,6 @@ import { useEffect, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { Link, useLocation } from 'react-router-dom'
 import {
-  aliasTagsBatch,
   fetchTagGroups,
   fetchTags,
   mergeTagGroups,
@@ -10,6 +9,7 @@ import {
   reindexTagGroupOrder,
   reindexTagOrder,
 } from '../api/client'
+import AliasLinkForm from '../components/AliasLinkForm'
 import FormField from '../components/FormField'
 import {
   SearchableGroupMultiSelect,
@@ -36,14 +36,10 @@ export default function TagSettingsPage() {
 
   const [mergeSelected, setMergeSelected] = useState<number[]>([])
   const [mergeTargetId, setMergeTargetId] = useState<number | ''>('')
-  const [aliasSelectedIds, setAliasSelectedIds] = useState<number[]>([])
-  const [aliasCanonicalId, setAliasCanonicalId] = useState<number | ''>('')
 
   useEffect(() => {
     setMergeSelected([])
     setMergeTargetId('')
-    setAliasSelectedIds([])
-    setAliasCanonicalId('')
   }, [kind])
 
   const { data: tags = [] } = useQuery({
@@ -83,16 +79,6 @@ export default function TagSettingsPage() {
     },
   })
 
-  const aliasMutation = useMutation({
-    mutationFn: () => aliasTagsBatch(aliasSelectedIds, Number(aliasCanonicalId)),
-    onSuccess: () => {
-      invalidate()
-      notifySaved()
-      setAliasSelectedIds([])
-      setAliasCanonicalId('')
-    },
-  })
-
   const reindexMutation = useMutation({
     mutationFn: () => (isGroups ? reindexTagGroupOrder() : reindexTagOrder()),
     onSuccess: () => {
@@ -102,7 +88,6 @@ export default function TagSettingsPage() {
   })
 
   const mergeTargetExclude = mergeTargetId ? [Number(mergeTargetId)] : []
-  const aliasCanonicalExclude = aliasCanonicalId ? [Number(aliasCanonicalId)] : []
   const mergePending = isGroups ? mergeGroupsMutation.isPending : mergeTagsMutation.isPending
   const mergeError = isGroups ? mergeGroupsMutation.error : mergeTagsMutation.error
   const backTo = isGroups ? '/tags/groups' : '/tags'
@@ -204,48 +189,11 @@ export default function TagSettingsPage() {
           <div className="panel">
             <h2>Tag aliases</h2>
             <p className="settings-hint">
-              Link similar tags without merging them on media. Pick the alternate names, then choose
-              the main tag they should be shown as in lists (when Display tag aliases is on in
-              Settings).
+              Link similar tags without merging them on media. Pick two or more tags — the first
+              one is the main tag, the rest become its alternate names (shown in lists when Display
+              tag aliases is on in Settings).
             </p>
-            <FormField label="Alternate tag names">
-              <SearchableTagMultiSelect
-                tags={tags}
-                selectedIds={aliasSelectedIds}
-                onChange={setAliasSelectedIds}
-                excludeIds={aliasCanonicalExclude}
-                searchPlaceholder="Search alternate tags..."
-              />
-            </FormField>
-            <FormField label="Main tag (shown in lists)">
-              <SearchableTagSingleSelect
-                tags={tags}
-                selectedId={aliasCanonicalId}
-                onChange={setAliasCanonicalId}
-                excludeIds={aliasSelectedIds}
-                searchPlaceholder="Search main tag..."
-              />
-            </FormField>
-            <div className="form-actions">
-              <button
-                type="button"
-                className="btn btn-primary"
-                disabled={
-                  aliasSelectedIds.length < 1 || !aliasCanonicalId || aliasMutation.isPending
-                }
-                onClick={() => aliasMutation.mutate()}
-              >
-                Link {aliasSelectedIds.length} alias
-                {aliasSelectedIds.length === 1 ? '' : 'es'}
-              </button>
-            </div>
-            {aliasMutation.isError && (
-              <div className="error">
-                {aliasMutation.error instanceof Error
-                  ? aliasMutation.error.message
-                  : 'Failed to set aliases'}
-              </div>
-            )}
+            <AliasLinkForm tags={tags} />
           </div>
         </>
       )}

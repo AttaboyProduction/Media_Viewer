@@ -18,6 +18,8 @@ interface Props {
   matchAnchorWidth?: boolean
   minWidth?: number
   maxWidth?: number
+  /** Max height cap for the popover (px). Default 352; screen-bounded regardless. */
+  maxHeightPx?: number
   onClickOutside?: () => void
 }
 
@@ -30,6 +32,7 @@ export default function FloatingPopover({
   matchAnchorWidth = false,
   minWidth = 280,
   maxWidth = 480,
+  maxHeightPx = 352,
   onClickOutside,
 }: Props) {
   const popoverRef = useRef<HTMLDivElement>(null)
@@ -66,7 +69,7 @@ export default function FloatingPopover({
       }
 
       const spaceBelow = window.innerHeight - rect.bottom - margin - 8
-      const maxHeight = spaceBelow > 160 ? Math.min(22 * 16, spaceBelow) : undefined
+      const maxHeight = spaceBelow > 160 ? Math.min(maxHeightPx, spaceBelow) : undefined
 
       setStyle({
         position: 'fixed',
@@ -86,7 +89,7 @@ export default function FloatingPopover({
       window.removeEventListener('scroll', update, true)
       window.removeEventListener('resize', update)
     }
-  }, [open, anchorRef, matchAnchorWidth, minWidth, maxWidth])
+  }, [open, anchorRef, matchAnchorWidth, minWidth, maxWidth, maxHeightPx])
 
   if (!open) return null
 

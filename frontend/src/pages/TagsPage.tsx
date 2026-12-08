@@ -15,6 +15,7 @@ import { usePersistedPageSize } from '../hooks/usePersistedPageSize'
 import { useTagSearch } from '../hooks/useTagSearch'
 import { DEFAULT_APP_SETTINGS } from '../types/appSettings'
 import FormField from '../components/FormField'
+import TagAliasCell from '../components/TagAliasCell'
 import TagChip, { type TagChipData } from '../components/TagChip'
 import TagGroupAssignments from '../components/TagGroupAssignments'
 import TagSearchFilters from '../components/TagSearchFilters'
@@ -34,20 +35,6 @@ import { sortTags } from '../utils/tagSort'
 
 function sameTagGroup(a: Tag, b: Tag) {
   return (a.group?.id ?? null) === (b.group?.id ?? null)
-}
-
-function AliasChips({ tag }: { tag: Tag }) {
-  if (!tag.aliases?.length) return <>—</>
-  return (
-    <span className="tag-alias-list">
-      {tag.aliases.map((name) => (
-        <TagChip
-          key={name}
-          tag={{ name, color: tag.color, group: tag.group, is_manual: false }}
-        />
-      ))}
-    </span>
-  )
 }
 
 interface KeybindCellProps {
@@ -471,10 +458,10 @@ export default function TagsPage() {
                       }}
                     />
                   </td>
-                  <td>
-                    <AliasChips tag={tag} />
+                  <td className="tag-alias-col">
+                    <TagAliasCell tag={tag} allTags={tags} />
                   </td>
-                  <td>
+                  <td className="tag-delete-col">
                     <button
                       type="button"
                       className="btn btn-small btn-danger"

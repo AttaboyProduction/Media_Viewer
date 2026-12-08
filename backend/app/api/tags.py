@@ -31,6 +31,7 @@ from backend.app.services.tag_service import (
     reindex_tag_groups_by_name,
     reindex_tags_by_name,
     remove_tag_groups,
+    remove_tag_alias,
     rename_tag,
     replace_tag_group,
     resolve_canonical_tag,
@@ -68,6 +69,15 @@ def build_tag_out(db: Session, tag: Tag) -> TagOut:
         )
     ]
 
+    alias_id_rows = (
+        db.query(TagAlias.alias_tag_id)
+        .join(Tag, TagAlias.alias_tag_id == Tag.id)
+        .filter(TagAlias.canonical_tag_id == canonical.id, Tag.is_deleted.is_(False))
+        .order_by(Tag.name)
+        .all()
+    )
+    alias_ids = [row[0] for row in alias_id_rows]
+
     groups = _group_outs(list_groups_for_tag(db, canonical))
     group_out = next((g for g in groups if g.id == canonical.group_id), None)
     if group_out is None and groups:
@@ -80,6 +90,7 @@ def build_tag_out(db: Session, tag: Tag) -> TagOut:
         group=group_out,
         groups=groups,
         aliases=alias_names,
+        alias_ids=alias_ids,
         color=get_tag_color(canonical),
         alias_of=alias_of,
         usage_count=usage_count,
@@ -102,14 +113,16 @@ def list_tags(include_deleted: bool = False, db: Session = Depends(get_db)) -> l
     usage_counts = {tag.id: int(tag.usage_count or 0) for tag in tags}
 
     alias_names: dict[int, list[str]] = defaultdict(list)
-    for canonical_id, name in (
-        db.query(TagAlias.canonical_tag_id, Tag.name)
+    alias_ids_by_canonical: dict[int, list[int]] = defaultdict(list)
+    for alias_id, canonical_id, name in (
+        db.query(TagAlias.alias_tag_id, TagAlias.canonical_tag_id, Tag.name)
         .join(Tag, TagAlias.alias_tag_id == Tag.id)
         .filter(Tag.is_deleted.is_(False))
         .order_by(Tag.name)
         .all()
     ):
         alias_names[canonical_id].append(name)
+        alias_ids_by_canonical[canonical_id].append(alias_id)
 
     groups_by_tag: dict[int, list[TagGroup]] = defaultdict(list)
     for tag_id, group in (
@@ -141,6 +154,7 @@ def list_tags(include_deleted: bool = False, db: Session = Depends(get_db)) -> l
                 group=group_out,
                 groups=group_outs,
                 aliases=alias_names.get(canonical.id, []),
+                alias_ids=alias_ids_by_canonical.get(canonical.id, []),
                 color=get_tag_color(canonical),
                 alias_of=canonical.name if canonical.id != tag.id else None,
                 usage_count=int(usage_counts.get(canonical.id, 0)),
@@ -213,6 +227,20 @@ def post_alias_batch(payload: TagAliasBatchRequest, db: Session = Depends(get_db
         if not canonical:
             raise ValueError("Canonical tag not found")
         return build_tag_out(db, canonical)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+
+
+@router.delete("/alias/{alias_id}", response_model=TagOut)
+def delete_alias(alias_id: int, db: Session = Depends(get_db)) -> TagOut:
+    """Unlink an alias tag from its canonical tag; both tags stay in the catalog."""
+    try:
+        remove_tag_alias(db, alias_id)
+        db.commit()
+        alias_tag = db.query(Tag).filter(Tag.id == alias_id).first()
+        if not alias_tag:
+            raise ValueError("Tag not found")
+        return build_tag_out(db, alias_tag)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
