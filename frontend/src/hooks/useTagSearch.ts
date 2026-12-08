@@ -1,12 +1,13 @@
 import { useCallback, useMemo, useState } from 'react'
 import {
-  matchesTagSearch,
   tagBelongsToGroups,
+  tagMatchesSearch,
   type SearchMatchMode,
 } from '../utils/tagSort'
 
 export interface SearchableTag {
   name: string
+  aliases?: string[] | null
   group: { id: number } | null
   groups?: { id: number }[] | null
 }
@@ -29,7 +30,7 @@ export function useTagSearch() {
 
   const matches = useCallback(
     (tag: SearchableTag) =>
-      tagBelongsToGroups(tag, groupFilterIds) && matchesTagSearch(tag.name, search, matchMode),
+      tagBelongsToGroups(tag, groupFilterIds) && tagMatchesSearch(tag, search, matchMode),
     [groupFilterIds, search, matchMode],
   )
 

@@ -3,7 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 import { fetchTagGroups } from '../api/client'
 import { useTagSearch, type SearchableTag } from '../hooks/useTagSearch'
 import { registerEscapeHandler } from '../utils/escapeStack'
-import { matchesTagSearch, tagBelongsToGroups } from '../utils/tagSort'
+import { tagBelongsToGroups, tagMatchesSearch } from '../utils/tagSort'
 import TagSearchFilters, { GroupFilterPanel } from './TagSearchFilters'
 import TagSearchSuggest from './TagSearchSuggest'
 import FloatingPopover from './FloatingPopover'
@@ -90,7 +90,7 @@ export default function TagListSearch<T extends SearchableTag>({
     if (!separateGroupSearch) return source.filter(matches)
     return source.filter((tag) => {
       if (groupActive && !tagBelongsToGroups(tag, groupFilterIds)) return false
-      if (textActive && !matchesTagSearch(tag.name, search, matchMode)) return false
+      if (textActive && !tagMatchesSearch(tag, search, matchMode)) return false
       return true
     })
   }, [

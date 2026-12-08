@@ -57,6 +57,15 @@ export function matchesTagSearch(
   return n.includes(asToken) || n.includes(q) || nSpaced.includes(qSpaced)
 }
 
+export function tagMatchesSearch(
+  tag: { name: string; aliases?: string[] | null },
+  query: string,
+  mode: SearchMatchMode = 'contains',
+): boolean {
+  if (matchesTagSearch(tag.name, query, mode)) return true
+  return tag.aliases?.some((a) => matchesTagSearch(a, query, mode)) ?? false
+}
+
 export function tagBelongsToGroups(
   tag: { group: { id: number } | null; groups?: { id: number }[] | null },
   groupIds: ReadonlySet<number>,
