@@ -101,8 +101,16 @@ def build_tag_out(db: Session, tag: Tag) -> TagOut:
 
 
 @router.get("", response_model=list[TagOut])
-def list_tags(include_deleted: bool = False, db: Session = Depends(get_db)) -> list[TagOut]:
-    """Batched list: one query each for aliases, usage counts, alias names, and group links."""
+def list_tags(
+    include_deleted: bool = False,
+    raw: bool = False,
+    db: Session = Depends(get_db),
+) -> list[TagOut]:
+    """Batched list: one query each for aliases, usage counts, alias names, and group links.
+
+    ``raw=true`` returns every stored tag row as itself instead of collapsing alias
+    rows into their canonical tag (Display tag aliases mode).
+    """
     query = db.query(Tag).options(joinedload(Tag.group))
     if not include_deleted:
         query = query.filter(Tag.is_deleted.is_(False))
@@ -123,6 +131,48 @@ def list_tags(include_deleted: bool = False, db: Session = Depends(get_db)) -> l
     ):
         alias_names[canonical_id].append(name)
         alias_ids_by_canonical[canonical_id].append(alias_id)
+
+    if raw:
+        groups_by_tag: dict[int, list[TagGroup]] = defaultdict(list)
+        for tag_id, group in (
+            db.query(TagGroupLink.tag_id, TagGroup)
+            .join(TagGroup, TagGroup.id == TagGroupLink.group_id)
+            .order_by(TagGroup.sort_order, TagGroup.label, TagGroup.id)
+            .all()
+        ):
+            groups_by_tag[tag_id].append(group)
+
+        result: list[TagOut] = []
+        for tag in tags:
+            canonical = canonical_map.get(tag.id, tag)
+            if canonical.id != tag.id:
+                aliases = [canonical.name]
+                row_alias_ids = [canonical.id]
+            else:
+                aliases = alias_names.get(tag.id, [])
+                row_alias_ids = alias_ids_by_canonical.get(tag.id, [])
+            groups = groups_by_tag.get(tag.id) or ([tag.group] if tag.group else [])
+            group_outs = _group_outs(groups)
+            group_out = next((g for g in group_outs if g.id == tag.group_id), None)
+            if group_out is None and group_outs:
+                group_out = group_outs[0]
+            result.append(
+                TagOut(
+                    id=tag.id,
+                    name=tag.name,
+                    group=group_out,
+                    groups=group_outs,
+                    aliases=aliases,
+                    alias_ids=row_alias_ids,
+                    color=get_tag_color(tag),
+                    alias_of=canonical.name if canonical.id != tag.id else None,
+                    usage_count=usage_counts[tag.id],
+                    is_deleted=tag.is_deleted,
+                    sort_order=tag.sort_order,
+                    keybind=tag.keybind,
+                )
+            )
+        return sorted(result, key=lambda t: t.name)
 
     groups_by_tag: dict[int, list[TagGroup]] = defaultdict(list)
     for tag_id, group in (

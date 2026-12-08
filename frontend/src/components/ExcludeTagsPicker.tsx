@@ -26,7 +26,7 @@ export default function ExcludeTagsPicker({
   chipsOnlyWhileSearching = false,
   searchToolbarOnly = false,
 }: Props) {
-  const { data: allTags = [] } = useQuery({ queryKey: ['tags'], queryFn: fetchTags })
+  const { data: allTags = [] } = useQuery({ queryKey: ['tags'], queryFn: () => fetchTags() })
   const { data: appSettings } = useQuery({
     queryKey: ['app-settings'],
     queryFn: fetchAppSettings,

@@ -354,7 +354,7 @@ Base URL: `http://127.0.0.1:8000/api`
 
 | Method | Path | Description |
 |--------|------|-------------|
-| GET | `/tags` | List tags with groups and usage counts |
+| GET | `/tags` | List tags with groups and usage counts (`?raw=true` returns every stored tag row as itself instead of collapsing alias rows into their canonical tag — the **Display tag aliases** setting, default off) |
 | POST | `/tags` | Create tag (`name`, optional `group_ids`) |
 | PATCH | `/tags/{id}` | `group_id`, `add_group_ids`, `remove_group_ids`, `color_override` |
 | DELETE | `/tags/{id}` | Soft delete |

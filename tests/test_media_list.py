@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import unittest
 from datetime import datetime, timedelta
+from unittest.mock import patch
 
 from sqlalchemy import create_engine, event
 from sqlalchemy.orm import Session, sessionmaker
@@ -421,7 +422,33 @@ class SummaryTests(MediaListTestCase):
         self.db.flush()
         self._add_media("item", tags=[alias])
 
-        self.assertEqual([t.name for t in self._list().items[0].tags], ["cat"])
+        with patch("backend.app.api.media.get_display_tag_aliases", return_value=False):
+            names = [t.name for t in self._list().items[0].tags]
+        self.assertEqual(names, ["cat"])
+
+    def test_alias_duplicates_merge_into_one_canonical_tag(self):
+        canonical = self._add_tag("cat")
+        alias_a = self._add_tag("kitty")
+        alias_b = self._add_tag("kitten")
+        self.db.add(TagAlias(alias_tag_id=alias_a.id, canonical_tag_id=canonical.id))
+        self.db.add(TagAlias(alias_tag_id=alias_b.id, canonical_tag_id=canonical.id))
+        self.db.flush()
+        self._add_media("item", tags=[canonical, alias_a, alias_b])
+
+        with patch("backend.app.api.media.get_display_tag_aliases", return_value=False):
+            names = [t.name for t in self._list().items[0].tags]
+        self.assertEqual(names, ["cat"])
+
+    def test_raw_mode_keeps_alias_rows_as_stored(self):
+        canonical = self._add_tag("cat")
+        alias = self._add_tag("kitty")
+        self.db.add(TagAlias(alias_tag_id=alias.id, canonical_tag_id=canonical.id))
+        self.db.flush()
+        self._add_media("item", tags=[canonical, alias])
+
+        with patch("backend.app.api.media.get_display_tag_aliases", return_value=True):
+            names = [t.name for t in self._list().items[0].tags]
+        self.assertEqual(sorted(names), ["cat", "kitty"])
 
     def test_deleted_canonical_keeps_the_alias_name(self):
         canonical = self._add_tag("cat")

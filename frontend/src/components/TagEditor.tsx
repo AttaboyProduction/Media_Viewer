@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { MediaItem } from '../types'
-import { fetchTagGroups, fetchTags, fetchAppSettings, updateMediaTags } from '../api/client'
+import { fetchTagGroups, fetchAppSettings, updateMediaTags } from '../api/client'
 import CollapsibleTagChipList from './CollapsibleTagChipList'
 import TagChip from './TagChip'
 import TagDisplayChip from './TagDisplayChip'
 import TagSearchFilters from './TagSearchFilters'
 import { useTagSearch } from '../hooks/useTagSearch'
+import { useAppTags } from '../hooks/useAppTags'
 import { normalizeTagQuery, sortTags, tagToMediaTag } from '../utils/tagSort'
 import { registerEscapeHandler } from '../utils/escapeStack'
 
@@ -28,10 +29,9 @@ export default function TagEditor({ media, selectedFilterTags, onToggleViewerFil
   const [tagsExpanded, setTagsExpanded] = useState<boolean | null>(null)
 
   const queryClient = useQueryClient()
-  const { data: allTags = [] } = useQuery({ queryKey: ['tags'], queryFn: fetchTags })
+  const { tags: allTags, raw: useAliasDisplay } = useAppTags()
   const { data: groups = [] } = useQuery({ queryKey: ['tag-groups'], queryFn: fetchTagGroups })
   const { data: appSettings } = useQuery({ queryKey: ['app-settings'], queryFn: fetchAppSettings })
-  const useAliasDisplay = appSettings?.display_tag_aliases ?? true
   const sortMode = appSettings?.tags_sort_mode ?? 'order'
   const collapseByDefault = appSettings?.media_detail_tags_collapsed ?? true
   const expanded = tagsExpanded ?? !collapseByDefault
@@ -74,9 +74,7 @@ export default function TagEditor({ media, selectedFilterTags, onToggleViewerFil
     normalizedSearch.length > 0 &&
     !mediaTagNames.has(normalizedSearch) &&
     !allTags.some((t) => t.name === normalizedSearch)
-
-  const addTags = (names: string[], groupIds?: number[]) => {
-    const unique = names.filter((n) => n && !mediaTagNames.has(n))
+  const addTags = (names: string[], groupIds?: number[]) => {    const unique = names.filter((n) => n && !mediaTagNames.has(n))
     if (unique.length === 0) return
     mutation.mutate({
       add: unique,

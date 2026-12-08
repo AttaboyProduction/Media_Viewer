@@ -68,8 +68,10 @@ export function tagBelongsToGroups(
 
 export function tagToMediaTag(tag: Tag, options?: { useAliasDisplay?: boolean }): MediaTag {
   const useAliasDisplay = options?.useAliasDisplay ?? false
+  // OFF = display aliases merged into their canonical tag: the chip carries the
+  // canonical name plus every alias. ON = the raw row shows its own name only.
   const display_names =
-    useAliasDisplay && tag.aliases?.length ? tag.aliases : [tag.name]
+    !useAliasDisplay && tag.aliases?.length ? [tag.name, ...tag.aliases] : [tag.name]
   return {
     id: tag.id,
     name: tag.name,

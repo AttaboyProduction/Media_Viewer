@@ -25,7 +25,7 @@ export default function ContentHideRulesEditor({
   onChange,
   onRevealedChange,
 }: Props) {
-  const { data: allTags = [] } = useQuery({ queryKey: ['tags'], queryFn: fetchTags })
+  const { data: allTags = [] } = useQuery({ queryKey: ['tags'], queryFn: () => fetchTags() })
   const revealedSet = useMemo(() => new Set(revealedRuleIds), [revealedRuleIds])
   const anyRevealed = rules.some((r) => revealedSet.has(r.id))
   // Expanded when empty; collapsed by default once any rules exist.

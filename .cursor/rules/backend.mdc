@@ -18,7 +18,7 @@ alwaysApply: false
 - SPA: serve `frontend/dist`; never SPA-catch `/api/*`.
 - `GET /media` filters/sorts/pages in SQL (no load-all + Python slice); hidden groups arrive as `exclude_tag_groups` keys and are expanded server-side together with aliases of hidden tags.
 - `POST /media/bulk` (`{ids, action: discard|delete}`, 1–500 ids) runs in one transaction via `bulk_media_action`; files are unlinked only after commit. Returns `processed` / `missing` ids.
-- Page responses use `build_media_summaries` (batched links / canonical aliases / ratings / source URLs). Never build a list by calling `build_media_summary` per item — that was ~1500 queries per page.
+- Page responses use `build_media_summaries` (batched links / canonical aliases / ratings / source URLs). Never build a list by calling `build_media_summary` per item — that was ~1500 queries per page. `display_tag_aliases` (setting, default off) is resolved per response: off = alias links resolve to the canonical tag with duplicate canonicals merged into one entry; on = stored alias rows are returned as themselves. `GET /tags?raw=true` mirrors the on-mode for the tag catalog; the frontend keys its `['tags']` react-query cache by `{raw}` (`useAppTags`).
 - `resolve_canonical_tags` is the batched form of `resolve_canonical_tag`; list endpoints (`GET /tags`) use it plus grouped usage-count / alias-name queries.
 - `init_db()` must keep `_backfill_strip_unknown_when_grouped` and other backfills it calls.
 

@@ -20,7 +20,7 @@ interface Props {
 }
 
 export default function HiddenTagsPicker({ tagValue, groupValue, onChange }: Props) {
-  const { data: allTags = [] } = useQuery({ queryKey: ['tags'], queryFn: fetchTags })
+  const { data: allTags = [] } = useQuery({ queryKey: ['tags'], queryFn: () => fetchTags() })
   const { data: groups = [] } = useQuery({ queryKey: ['tag-groups'], queryFn: fetchTagGroups })
 
   const selectedTagNames = useMemo(() => parseCommaSeparatedTags(tagValue), [tagValue])

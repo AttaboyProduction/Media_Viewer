@@ -19,6 +19,7 @@ from backend.app.schemas.session_settings import (
     session_settings_out,
 )
 from backend.app.services import scrape_leftovers, scrape_panels
+from backend.app.services.app_settings import get_display_tag_aliases
 from backend.app.services.hash_backfill import backfill_status
 from backend.app.services.media_service import (
     build_media_summaries,
@@ -744,7 +745,9 @@ def get_recent_media(
             .all()
         )
         return MediaListOut(
-            items=build_media_summaries(db, page_items),
+            items=build_media_summaries(
+                db, page_items, display_tag_aliases=get_display_tag_aliases()
+            ),
             total=total,
             page=page,
             page_size=page_size,
@@ -767,7 +770,9 @@ def get_recent_media(
     }
     page_items = [by_id[media_id] for media_id in page_ids if media_id in by_id]
     return MediaListOut(
-        items=build_media_summaries(db, page_items),
+        items=build_media_summaries(
+            db, page_items, display_tag_aliases=get_display_tag_aliases()
+        ),
         total=total,
         page=page,
         page_size=page_size,

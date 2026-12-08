@@ -210,7 +210,7 @@ export default function ScrapePanel({ onFinished }: { onFinished: () => void }) 
   const wasRunningRef = useRef(false)
   const missingPromptKeyRef = useRef<string | null>(null)
 
-  const { data: tags } = useQuery({ queryKey: ['tags'], queryFn: fetchTags })
+  const { data: tags } = useQuery({ queryKey: ['tags'], queryFn: () => fetchTags() })
   const { data: appSettings } = useQuery({
     queryKey: ['app-settings'],
     queryFn: fetchAppSettings,

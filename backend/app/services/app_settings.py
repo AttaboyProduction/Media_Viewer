@@ -15,7 +15,8 @@ ThemePreference = Literal["dark", "light", "system"]
 
 _DEFAULTS: dict = {
     "display_mode": "browser",
-    "display_tag_aliases": True,
+    # False = display aliases as their canonical tag (merged); True = raw tag rows as stored.
+    "display_tag_aliases": False,
     "hide_scrape_page": False,
     "theme": "system",
     "viewer_exclude_tags": "",
@@ -203,7 +204,7 @@ def _normalize_settings(data: dict) -> dict:
         merged["display_mode"] = "browser"
     if merged["theme"] not in ("dark", "light", "system"):
         merged["theme"] = "system"
-    merged["display_tag_aliases"] = bool(merged.get("display_tag_aliases", True))
+    merged["display_tag_aliases"] = bool(merged.get("display_tag_aliases", False))
     merged["hide_scrape_page"] = bool(merged.get("hide_scrape_page", False))
     merged["viewer_hide_excluded_tags"] = bool(merged.get("viewer_hide_excluded_tags", False))
     merged["viewer_include_discarded"] = bool(merged.get("viewer_include_discarded", False))
@@ -386,7 +387,7 @@ def get_display_mode() -> DisplayMode:
 
 
 def get_display_tag_aliases() -> bool:
-    return bool(load_app_settings().get("display_tag_aliases", True))
+    return bool(load_app_settings().get("display_tag_aliases", False))
 
 
 def scrape_page_enabled() -> bool:

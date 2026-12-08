@@ -32,6 +32,7 @@ export interface ContentHideRule {
 
 export interface AppSettings {
   display_mode: 'browser' | 'window'
+  /** True = show stored tag rows as is (aliases ignored); False = aliases display as their canonical tag. */
   display_tag_aliases: boolean
   hide_scrape_page: boolean
   theme: 'dark' | 'light' | 'system'
@@ -104,7 +105,7 @@ export const SCRAPE_DOWNLOAD_PAGE_SIZES = [18, 36, 54, 72, 90] as const
 
 export const DEFAULT_APP_SETTINGS: AppSettings = {
   display_mode: 'browser',
-  display_tag_aliases: true,
+  display_tag_aliases: false,
   hide_scrape_page: false,
   theme: 'system',
   viewer_exclude_tags: '',

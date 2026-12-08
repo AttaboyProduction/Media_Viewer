@@ -215,8 +215,18 @@ def _rating_outs(db: Session, media_ids: Sequence[int]) -> dict[int, RatingOut]:
     return result
 
 
-def build_media_summaries(db: Session, items: Sequence[MediaItem]) -> list[MediaSummary]:
-    """Summaries for a page of media with batched tag / alias / rating / source-url queries."""
+def build_media_summaries(
+    db: Session,
+    items: Sequence[MediaItem],
+    *,
+    display_tag_aliases: bool = False,
+) -> list[MediaSummary]:
+    """Summaries for a page of media with batched tag / alias / rating / source-url queries.
+
+    ``display_tag_aliases=True`` keeps alias links as their stored rows (raw names).
+    Otherwise every link resolves to its canonical tag and duplicate links that
+    resolve to the same canonical are merged into one entry.
+    """
     if not items:
         return []
 
@@ -234,7 +244,7 @@ def build_media_summaries(db: Session, items: Sequence[MediaItem]) -> list[Media
     canonical = resolve_canonical_tags(db, (link.tag for link in links))
 
     groups_by_tag: dict[int, list[TagGroup]] = defaultdict(list)
-    canonical_ids = {tag.id for tag in canonical.values()}
+    canonical_ids = {tag.id for tag in canonical.values()} if not display_tag_aliases else set()
     if canonical_ids:
         for tag_id, group in (
             db.query(TagGroupLink.tag_id, TagGroup)
@@ -260,13 +270,22 @@ def build_media_summaries(db: Session, items: Sequence[MediaItem]) -> list[Media
         file_url = media_file_url_for(media)
         shown_urls = visible_source_urls(media.source_url, extra_urls.get(media.id, []))
         tag_outs: list[MediaTagOut] = []
+        seen_tag_ids: set[int] = set()
         for link in links_by_media.get(media.id, []):
-            canon = canonical.get(link.tag_id, link.tag)
+            if display_tag_aliases:
+                shown_tag = link.tag
+            else:
+                shown_tag = canonical.get(link.tag_id, link.tag)
+                if shown_tag.id in seen_tag_ids:
+                    continue
+            seen_tag_ids.add(shown_tag.id)
             tag_outs.append(
                 _media_tag_out(
                     link,
-                    canon,
-                    groups_by_tag.get(canon.id, [canon.group] if canon.group else []),
+                    shown_tag,
+                    groups_by_tag.get(
+                        shown_tag.id, [shown_tag.group] if shown_tag.group else []
+                    ),
                 )
             )
         summaries.append(
@@ -298,8 +317,15 @@ def build_media_summaries(db: Session, items: Sequence[MediaItem]) -> list[Media
     return summaries
 
 
-def build_media_summary(db: Session, media: MediaItem) -> MediaSummary:
-    return build_media_summaries(db, [media])[0]
+def build_media_summary(
+    db: Session,
+    media: MediaItem,
+    *,
+    display_tag_aliases: bool = False,
+) -> MediaSummary:
+    return build_media_summaries(
+        db, [media], display_tag_aliases=display_tag_aliases
+    )[0]
 
 
 def update_media_tags(

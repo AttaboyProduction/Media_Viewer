@@ -5,11 +5,11 @@ import {
   deleteTag,
   fetchAppSettings,
   fetchTagGroups,
-  fetchTags,
   patchTag,
   renameTag,
 } from '../api/client'
 import { useHorizontalWheelNav } from '../hooks/useHorizontalWheelNav'
+import { useAppTags } from '../hooks/useAppTags'
 import { usePageClamp } from '../hooks/usePageClamp'
 import { usePersistedPageSize } from '../hooks/usePersistedPageSize'
 import { useTagSearch } from '../hooks/useTagSearch'
@@ -174,7 +174,7 @@ export default function TagsPage() {
   const dragFromIdRef = useRef<number | null>(null)
   const dropHandledRef = useRef(false)
 
-  const { data: tags = [] } = useQuery({ queryKey: ['tags'], queryFn: fetchTags })
+  const { tags, raw } = useAppTags()
   const { data: groups = [] } = useQuery({ queryKey: ['tag-groups'], queryFn: fetchTagGroups })
   const { data: appSettings } = useQuery({
     queryKey: ['app-settings'],
@@ -235,7 +235,6 @@ export default function TagsPage() {
     queryClient.invalidateQueries({ queryKey: ['tag-groups'] })
     queryClient.invalidateQueries({ queryKey: ['media'] })
   }
-
   const saveAndInvalidate = async (action: () => Promise<unknown>) => {
     await withSavedFeedback(notifySaved, async () => {
       await action()
@@ -245,7 +244,7 @@ export default function TagsPage() {
 
   const saveTagOrder = async (id: number, sortOrder: number) => {
     await withSavedFeedback(notifySaved, async () => {
-      queryClient.setQueryData<Tag[]>(['tags'], (prev) =>
+      queryClient.setQueryData<Tag[]>(['tags', { raw }], (prev) =>
         prev ? applyDenseMoveSortOrder(prev, id, sortOrder, sameTagGroup) : prev,
       )
       await patchTag(id, { sort_order: sortOrder })

@@ -82,6 +82,7 @@ export default function AppSettingsPage() {
       applyThemePreference(result.theme)
       queryClient.setQueryData(['app-settings'], result)
       queryClient.invalidateQueries({ queryKey: ['media'] })
+      queryClient.invalidateQueries({ queryKey: ['tags'] })
       queryClient.invalidateQueries({ queryKey: ['app-browsers'] })
     },
   })
@@ -287,8 +288,9 @@ export default function AppSettingsPage() {
       <div className="panel">
         <h2>Tags</h2>
         <p className="settings-hint">
-          When enabled, lists show alternate tag names (for example tag_alias instead of
-          tag_name) wherever tags appear.
+          When enabled, media and the Tags list show every stored tag row as is, ignoring
+          aliases. When disabled, a tag that is an alias of another tag is displayed as the
+          tag that carries the alias, and duplicates merge into one.
         </p>
         <label className="settings-checkbox">
           <input
@@ -296,7 +298,7 @@ export default function AppSettingsPage() {
             checked={settings.display_tag_aliases}
             onChange={(e) => save({ display_tag_aliases: e.target.checked })}
           />
-          Display tag aliases (default)
+          Display tag aliases
         </label>
         <SettingsPageSizeListEditor
           label="Tags per page options"

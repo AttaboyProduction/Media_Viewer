@@ -152,8 +152,8 @@ export function bulkAddMediaTags(ids: number[], add: string[]) {
   )
 }
 
-export function fetchTags() {
-  return request<Tag[]>('/tags')
+export function fetchTags(raw = false) {
+  return request<Tag[]>(`/tags${raw ? '?raw=true' : ''}`)
 }
 
 export function recalculateTagUsage() {

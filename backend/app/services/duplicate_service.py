@@ -6,6 +6,7 @@ from sqlalchemy.orm import Session, joinedload
 
 from backend.app.db.models import MediaItem, MediaTag, Rating
 from backend.app.schemas import DuplicateGroupOut
+from backend.app.services.app_settings import get_display_tag_aliases
 from backend.app.services.hash_service import classify_stored_hash
 from backend.app.services.tag_service import adjust_usage_count
 from backend.app.services.media_service import (
@@ -43,7 +44,9 @@ def _children(db: Session, primary_id: int) -> list[MediaItem]:
 def _group_out(db: Session, primary: MediaItem, members: list[MediaItem]) -> DuplicateGroupOut:
     return DuplicateGroupOut(
         primary_id=primary.id,
-        items=build_media_summaries(db, [primary, *members]),
+        items=build_media_summaries(
+            db, [primary, *members], display_tag_aliases=get_display_tag_aliases()
+        ),
     )
 
 
@@ -123,7 +126,12 @@ def group_for_media(db: Session, media_id: int) -> DuplicateGroupOut | None:
     items = ([] if primary.is_discarded else [primary]) + visible
     if len(items) < 2:
         return None
-    return DuplicateGroupOut(primary_id=primary.id, items=build_media_summaries(db, items))
+    return DuplicateGroupOut(
+        primary_id=primary.id,
+        items=build_media_summaries(
+            db, items, display_tag_aliases=get_display_tag_aliases()
+        ),
+    )
 
 
 def unlink_duplicate(db: Session, media_id: int) -> MediaItem:

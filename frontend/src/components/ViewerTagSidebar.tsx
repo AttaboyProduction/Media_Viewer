@@ -1,11 +1,12 @@
 import { useMemo, useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
-import { fetchAppSettings, fetchTags } from '../api/client'
 import type { MediaItem, Tag, TagGroup } from '../types'
 import { DEFAULT_APP_SETTINGS } from '../types/appSettings'
 import { readableTagColor, themeSurfaceColors } from '../utils/colorContrast'
 import { mediaForPageTagList } from '../utils/contentHide'
 import { decodeHtmlEntities } from '../utils/htmlEntities'
+import { fetchAppSettings } from '../api/client'
+import { useAppTags } from '../hooks/useAppTags'
+import { useQuery } from '@tanstack/react-query'
 import TagListSearch from './TagListSearch'
 
 const PER_GROUP = 10
@@ -17,13 +18,21 @@ interface Row {
   group: TagGroup | null
 }
 
-function pageRows(items: MediaItem[], catalog: Map<string, Tag>, selected: string[]): Row[] {
+function pageRows(
+  items: MediaItem[],
+  catalog: Map<string, Tag>,
+  selected: string[],
+  /** Alias row -> canonical row when Display tag aliases is off; identity otherwise. */
+  canonicalByName: Map<string, Tag>,
+): Row[] {
   const map = new Map<string, Row>()
   const add = (name: string, color: string, group: TagGroup | null) => {
-    if (map.has(name)) return
-    const known = catalog.get(name)
-    map.set(name, {
-      name,
+    const canonical = canonicalByName.get(name)
+    const key = canonical?.name ?? name
+    if (map.has(key)) return
+    const known = canonical ?? catalog.get(name)
+    map.set(key, {
+      name: key,
       color: known?.color || color,
       count: known?.usage_count ?? 0,
       group: known?.group ?? group,
@@ -33,8 +42,17 @@ function pageRows(items: MediaItem[], catalog: Map<string, Tag>, selected: strin
     for (const tag of item.tags) add(tag.name, tag.color, tag.group)
   }
   for (const name of selected) {
-    const known = catalog.get(name)
-    add(name, known?.color ?? '#bdc3c7', known?.group ?? null)
+    const canonical = canonicalByName.get(name)
+    const key = canonical?.name ?? name
+    const known = canonical ?? catalog.get(name)
+    if (!map.has(key)) {
+      map.set(key, {
+        name: key,
+        color: known?.color ?? '#bdc3c7',
+        count: known?.usage_count ?? 0,
+        group: known?.group ?? null,
+      })
+    }
   }
   return [...map.values()]
 }
@@ -55,7 +73,7 @@ export default function ViewerTagSidebar({
   onTagModeChange: (mode: 'and' | 'or') => void
 }) {
   const [openGroups, setOpenGroups] = useState<Set<string>>(() => new Set())
-  const { data: tags = [] } = useQuery({ queryKey: ['tags'], queryFn: fetchTags, staleTime: 30_000 })
+  const { tags, raw } = useAppTags(30_000)
   const { data: appSettings } = useQuery({
     queryKey: ['app-settings'],
     queryFn: fetchAppSettings,
@@ -63,17 +81,27 @@ export default function ViewerTagSidebar({
   })
   const prefs = appSettings ?? DEFAULT_APP_SETTINGS
   const catalog = useMemo(() => new Map(tags.map((tag) => [tag.name, tag])), [tags])
+  const canonicalByName = useMemo(() => {
+    const map = new Map<string, Tag>()
+    if (raw) return map
+    for (const tag of tags) {
+      map.set(tag.name, tag)
+      for (const alias of tag.aliases ?? []) map.set(alias, tag)
+    }
+    return map
+  }, [tags, raw])
   const rows = useMemo(() => {
     const visible = mediaForPageTagList(
       items,
       prefs.content_hide_rules,
       prefs.content_hide_revealed_rule_ids,
     )
-    return pageRows(visible, catalog, selectedTags)
+    return pageRows(visible, catalog, selectedTags, canonicalByName)
   }, [
     items,
     catalog,
     selectedTags,
+    canonicalByName,
     prefs.content_hide_rules,
     prefs.content_hide_revealed_rule_ids,
   ])
@@ -93,6 +121,7 @@ export default function ViewerTagSidebar({
           count: tag.usage_count,
           usage_count: tag.usage_count,
         }))}
+
         separateGroupSearch
         tagMode={tagMode}
         onTagModeChange={onTagModeChange}

@@ -12,7 +12,7 @@ class ContentHideRule(BaseModel):
 
 class AppSettingsOut(BaseModel):
     display_mode: Literal["browser", "window"] = "browser"
-    display_tag_aliases: bool = True
+    display_tag_aliases: bool = False
     hide_scrape_page: bool = False
     theme: Literal["dark", "light", "system"] = "system"
     viewer_exclude_tags: str = ""

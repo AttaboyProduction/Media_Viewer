@@ -123,8 +123,9 @@ export default function MediaDetailModal({
   })
   const contentLocked = media ? isLocked(media) : false
   const { data: keybindTags = [] } = useQuery({
-    queryKey: ['tags'],
-    queryFn: fetchTags,
+    // Raw rows: keybinds live on stored tag rows, not on collapsed canonical entries.
+    queryKey: ['tags', { raw: true }],
+    queryFn: () => fetchTags(true),
     staleTime: 30_000,
   })
   /** Transient centered message for keybind toggles, e.g. "tag added". */

@@ -37,6 +37,7 @@ from backend.app.services.duplicate_service import (
     merge_identical,
     resolve_duplicate,
 )
+from backend.app.services.app_settings import get_display_tag_aliases
 from backend.app.services.media_service import (
     absolute_path_for_media,
     build_media_summaries,
@@ -171,7 +172,9 @@ def list_media(
         page_items = query.order_by(*order_by).offset(start).limit(page_size).all()
 
     return MediaListOut(
-        items=build_media_summaries(db, page_items),
+        items=build_media_summaries(
+            db, page_items, display_tag_aliases=get_display_tag_aliases()
+        ),
         total=total,
         page=page,
         page_size=page_size,
@@ -192,7 +195,7 @@ def post_duplicate_merge(
     try:
         media = merge_identical(db, payload.keep_id, payload.merge_ids, payload.rating_from_id)
         db.commit()
-        return build_media_summary(db, media)
+        return build_media_summary(db, media, display_tag_aliases=get_display_tag_aliases())
     except ValueError as exc:
         db.rollback()
         raise HTTPException(status_code=400, detail=str(exc)) from exc
@@ -286,7 +289,7 @@ def post_resolve_duplicate(
     try:
         media = resolve_duplicate(db, media_id, payload.action)
         db.commit()
-        return build_media_summary(db, media)
+        return build_media_summary(db, media, display_tag_aliases=get_display_tag_aliases())
     except ValueError as exc:
         db.rollback()
         raise HTTPException(status_code=404, detail=str(exc)) from exc
@@ -297,7 +300,7 @@ def get_media(media_id: int, db: Session = Depends(get_db)) -> MediaSummary:
     media = db.query(MediaItem).filter(MediaItem.id == media_id).first()
     if not media:
         raise HTTPException(status_code=404, detail="Media not found")
-    return build_media_summary(db, media)
+    return build_media_summary(db, media, display_tag_aliases=get_display_tag_aliases())
 
 
 @router.get("/{media_id}/preview")
@@ -350,7 +353,7 @@ def patch_media_tags(
             db, media_id, payload.add, payload.remove, payload.group_ids
         )
         db.commit()
-        return build_media_summary(db, media)
+        return build_media_summary(db, media, display_tag_aliases=get_display_tag_aliases())
     except ValueError as exc:
         detail = str(exc)
         status = 404 if detail == "Media not found" else 400
@@ -367,7 +370,7 @@ def post_refresh_tags(media_id: int, db: Session = Depends(get_db)) -> MediaSumm
     try:
         media = refresh_media_tags(db, media_id)
         db.commit()
-        return build_media_summary(db, media)
+        return build_media_summary(db, media, display_tag_aliases=get_display_tag_aliases())
     except ValueError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except RuntimeError as exc:
@@ -385,7 +388,7 @@ def patch_media_urls(
             db, media_id, payload.add, payload.remove, urls=payload.urls
         )
         db.commit()
-        return build_media_summary(db, media)
+        return build_media_summary(db, media, display_tag_aliases=get_display_tag_aliases())
     except ValueError as exc:
         status = 404 if "not found" in str(exc).lower() else 400
         raise HTTPException(status_code=status, detail=str(exc)) from exc
@@ -400,7 +403,7 @@ def post_rescrape(media_id: int, db: Session = Depends(get_db)) -> MediaSummary:
     try:
         media = rescrape_media(db, media_id)
         db.commit()
-        return build_media_summary(db, media)
+        return build_media_summary(db, media, display_tag_aliases=get_display_tag_aliases())
     except ValueError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
     except RuntimeError as exc:
@@ -422,7 +425,7 @@ def delete_media_local_file(media_id: int, db: Session = Depends(get_db)) -> Med
     try:
         media = delete_linked_media_file(db, media_id)
         db.commit()
-        return build_media_summary(db, media)
+        return build_media_summary(db, media, display_tag_aliases=get_display_tag_aliases())
     except ValueError as exc:
         detail = str(exc)
         status = 404 if "not found" in detail.lower() else 400
@@ -448,7 +451,7 @@ def patch_discard(
             synchronize_session=False,
         )
     db.commit()
-    return build_media_summary(db, media)
+    return build_media_summary(db, media, display_tag_aliases=get_display_tag_aliases())
 
 
 @router.put("/{media_id}/rating", response_model=RatingOut)

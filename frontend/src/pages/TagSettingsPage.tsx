@@ -44,7 +44,7 @@ export default function TagSettingsPage() {
 
   const { data: tags = [] } = useQuery({
     queryKey: ['tags'],
-    queryFn: fetchTags,
+    queryFn: () => fetchTags(),
     enabled: !isGroups,
   })
   const { data: groups = [] } = useQuery({

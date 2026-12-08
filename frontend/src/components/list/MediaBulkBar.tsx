@@ -44,7 +44,7 @@ export default function MediaBulkBar({
   const [selectedTagIds, setSelectedTagIds] = useState<number[]>([])
   const { data: allTags = [] } = useQuery({
     queryKey: ['tags'],
-    queryFn: fetchTags,
+    queryFn: () => fetchTags(),
     enabled: Boolean(onAddTags) && tagPickerOpen,
   })
   const selectedNames = useMemo(
