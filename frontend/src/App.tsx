@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link, Navigate, Route, Routes, useLocation } from 'react-router-dom'
 import { useQuery } from '@tanstack/react-query'
 import { fetchAppSettings, restartApp, shutdownApp } from './api/client'
+import { t } from './i18n'
 import ScrapeFinishNotifier from './components/ScrapeFinishNotifier'
 import { SaveFeedbackProvider, useSaveFeedback } from './context/SaveFeedbackContext'
 import { ConfirmProvider, useConfirm } from './context/ConfirmContext'
@@ -65,9 +66,9 @@ function TopNav({ hideScrapePage }: { hideScrapePage: boolean }) {
 
   const handleExit = async () => {
     const ok = await confirm({
-      title: 'Exit',
-      message: 'Stop the server and close this window?',
-      confirmLabel: 'Exit',
+      title: t('Exit'),
+      message: t('Stop the server and close this window?'),
+      confirmLabel: t('Exit'),
       danger: true,
     })
     if (!ok) return
@@ -85,24 +86,24 @@ function TopNav({ hideScrapePage }: { hideScrapePage: boolean }) {
         <Link to="/" className="top-nav-brand">
           MediaViewer
         </Link>
-        {savedVisible && <span className="saved-badge">Saved</span>}
+        {savedVisible && <span className="saved-badge">{t('Saved')}</span>}
         <Link className={location.pathname === '/' ? 'active' : ''} to="/">
-          Viewer
+          {t('Viewer')}
         </Link>
         <Link className={location.pathname.startsWith('/tags') ? 'active' : ''} to="/tags">
-          Tags
+          {t('Tags')}
         </Link>
         {!hideScrapePage && (
           <Link className={location.pathname === '/scrape' ? 'active' : ''} to="/scrape">
-            Scrape
+            {t('Scrape')}
           </Link>
         )}
         <Link className={location.pathname === '/settings' ? 'active' : ''} to="/settings">
-          Settings
+          {t('Settings')}
         </Link>
         <div className="nav-actions">
           <button type="button" className="btn btn-small" disabled={reloading} onClick={handleReload}>
-            {reloading ? 'Reloading…' : 'Reload'}
+            {reloading ? t('Reloading…') : t('Reload')}
           </button>
           <button
             type="button"
@@ -110,7 +111,7 @@ function TopNav({ hideScrapePage }: { hideScrapePage: boolean }) {
             disabled={reloading}
             onClick={handleExit}
           >
-            Exit
+            {t('Exit')}
           </button>
         </div>
       </nav>
@@ -120,9 +121,9 @@ function TopNav({ hideScrapePage }: { hideScrapePage: boolean }) {
           role="alertdialog"
           aria-modal="true"
           aria-live="assertive"
-          aria-label="Reloading application"
+          aria-label={t('Reloading application')}
         >
-          <div className="reload-lock-message">Reloading…</div>
+          <div className="reload-lock-message">{t('Reloading…')}</div>
         </div>
       )}
     </>

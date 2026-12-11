@@ -1,3 +1,4 @@
+import { t, tf } from '../i18n'
 import type { ScrapeStatus } from '../types'
 
 /** True when the user is not looking at the Scrape page or the browser window. */
@@ -14,17 +15,17 @@ export function scrapeFinishedNotificationCopy(status: ScrapeStatus): {
   title: string
   body: string
 } {
-  const label = (status.source_label || 'Scrape').trim()
-  const message = (status.message || 'Done').trim()
+  const label = (status.source_label || t('Scrape')).trim()
+  const message = (status.message || t('Done')).trim()
   const parts = [message]
   if (status.total > 0) {
-    parts.push(`${status.processed}/${status.total} processed`)
+    parts.push(tf('{processed}/{total} processed', { processed: status.processed, total: status.total }))
   }
   if (status.downloaded > 0) {
-    parts.push(`${status.downloaded} downloaded`)
+    parts.push(tf('{count} downloaded', { count: status.downloaded }))
   }
   return {
-    title: `${label} finished`,
+    title: tf('{label} finished', { label }),
     body: parts.join(' · '),
   }
 }

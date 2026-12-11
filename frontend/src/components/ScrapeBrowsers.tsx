@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { fetchBrowsers, installBrowser, type AppSettings, type BrowsersStatus } from '../api/client'
+import { t, tf } from '../i18n'
 
 type EngineId = 'obscura' | 'playwright'
 
@@ -53,7 +54,7 @@ function DownloadButton({
       disabled={install.isPending}
       onClick={() => install.mutate(id)}
     >
-      {installing ? 'Downloading…' : `Download ${engineName(id)}`}
+      {installing ? t('Downloading…') : tf('Download {name}', { name: engineName(id) })}
     </button>
   )
 }
@@ -77,12 +78,12 @@ export function ScrapeBrowserList({
           const inUse = browsers.data?.resolved === item.id && value !== 'auto'
           let status = item.description
           if (item.id === 'auto' && browsers.data) {
-            status = `Uses ${engineName(browsers.data.resolved)}`
+            status = tf('Uses {name}', { name: engineName(browsers.data.resolved) })
           } else if (engine) {
             const version = engine.version ? ` ${engine.version}` : ''
             status = engine.installed
-              ? `Installed${version}${inUse ? ' · in use' : ''}`
-              : 'Not installed'
+              ? tf('Installed{version}{inuse}', { version, inuse: inUse ? t(' · in use') : '' })
+              : t('Not installed')
           }
           return (
             <li key={item.id} className={`browser-list-item${selected ? ' selected' : ''}`}>
@@ -106,16 +107,16 @@ export function ScrapeBrowserList({
       </ul>
       {browsers.data?.fallback_error && (
         <p className="settings-hint">
-          Obscura could not start last time, so Playwright Chromium was used:{' '}
+          {t('Obscura could not start last time, so Playwright Chromium was used:')}{' '}
           {browsers.data.fallback_error}
         </p>
       )}
       {(browsers.data?.connection_metered || check) && (
         <p className="settings-hint">
-          {browsers.data?.connection_metered && 'This connection is metered. '}
+          {browsers.data?.connection_metered && t('This connection is metered. ')}
           {check && (
             <>
-            Last check {new Date(check.checked_at * 1000).toLocaleString()}
+            {t('Last check')} {new Date(check.checked_at * 1000).toLocaleString()}
             {check.results.length > 0 ? `: ${check.results.join('; ')}` : ''}.
             </>
           )}
@@ -150,8 +151,8 @@ export function ScrapeBrowserNotice() {
     <div className={`banner${ready ? '' : ' error'} browser-notice`}>
       <span>
         {offerObscura
-          ? 'Obscura is not installed, so scrapes use Playwright Chromium.'
-          : `${engineName(data.resolved)} is not installed. Download a browser before running a scrape.`}
+          ? t('Obscura is not installed, so scrapes use Playwright Chromium.')
+          : tf('{name} is not installed. Download a browser before running a scrape.', { name: engineName(data.resolved) })}
       </span>
       {downloadIds.map((id) => (
         <DownloadButton key={id} id={id} install={install} />

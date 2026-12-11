@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { fetchTagGroups } from '../api/client'
@@ -173,7 +174,7 @@ export default function TagListSearch<T extends SearchableTag>({
             >
               <TagSearchFilters
                 groups={groups}
-                placeholder={placeholder}
+                placeholder={t(placeholder)}
                 showGroups={!separateGroupSearch}
                 stackedSearch={false}
                 {...filterProps}
@@ -195,28 +196,28 @@ export default function TagListSearch<T extends SearchableTag>({
             disabled={disabled}
             onClick={() => setSearchOpen((open) => !open)}
             aria-expanded={searchOpen}
-            aria-label={searchOpen ? 'Hide tag search' : compact ? 'Tag search' : 'Search tags'}
+            aria-label={searchOpen ? t('Hide tag search') : compact ? t('Tag search') : t('Search tags')}
           >
-            {compact ? (searchOpen ? 'Hide' : 'Tag search') : searchOpen ? 'Hide search' : 'Search tags'}
+            {compact ? (searchOpen ? t('Hide') : t('Tag search')) : searchOpen ? t('Hide search') : t('Search tags')}
           </button>
         )}
         {onTagModeChange && (
-          <div className="search-match-toggle" role="group" aria-label="How selected tags combine">
+          <div className="search-match-toggle" role="group" aria-label={t('How selected tags combine')}>
             <button
               type="button"
               className={`search-match-btn${tagMode === 'and' ? ' active' : ''}`}
               onClick={() => onTagModeChange('and')}
-              title="Media must include every selected tag"
+              title={t('Media must include every selected tag')}
             >
-              AND
+              {t('AND')}
             </button>
             <button
               type="button"
               className={`search-match-btn${tagMode === 'or' ? ' active' : ''}`}
               onClick={() => onTagModeChange('or')}
-              title="Media may include any selected tag"
+              title={t('Media may include any selected tag')}
             >
-              OR
+              {t('OR')}
             </button>
           </div>
         )}
@@ -227,7 +228,7 @@ export default function TagListSearch<T extends SearchableTag>({
             className={`btn btn-small${groupSearchOpen ? ' btn-primary' : ''}`}
             onClick={() => setGroupSearchOpen((open) => !open)}
             aria-expanded={groupSearchOpen}
-            aria-label={groupSearchOpen ? 'Hide group search' : 'Search groups'}
+            aria-label={groupSearchOpen ? t('Hide group search') : t('Search groups')}
           >
             {compact
               ? groupSearchOpen
@@ -235,7 +236,7 @@ export default function TagListSearch<T extends SearchableTag>({
                 : 'Groups'
               : groupSearchOpen
                 ? 'Hide groups'
-                : 'Search groups'}
+                : t('Search groups')}
           </button>
         )}
         {toolbarActions && (
@@ -251,8 +252,8 @@ export default function TagListSearch<T extends SearchableTag>({
             type="button"
             className={`btn btn-small${compact ? ' tag-filter-clear-end' : ''}`}
             onClick={onClearSelected}
-            title="Clear selected"
-            aria-label="Clear selected"
+            title={t('Clear selected')}
+            aria-label={t('Clear selected')}
           >
             {compact ? 'X' : 'Clear selected'}
           </button>
@@ -306,7 +307,7 @@ export default function TagListSearch<T extends SearchableTag>({
         <div className="tag-add-panel tag-filter-search-panel">
           <TagSearchFilters
             groups={groups}
-            placeholder={placeholder}
+            placeholder={t(placeholder)}
             showGroups={!separateGroupSearch}
             stackedSearch={compact}
             {...filterProps}

@@ -1,3 +1,4 @@
+import { t, tf } from '../i18n'
 import { useEffect, useMemo, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import type { MediaItem } from '../types'
@@ -126,14 +127,14 @@ export default function TagEditor({ media, selectedFilterTags, onToggleViewerFil
         ))}
         {needsToggle && !expanded && (
           <TagChip
-            tag={{ name: `Show more (+${hiddenCount})`, color: TOGGLE_TAG_COLOR }}
+            tag={{ name: tf('Show more (+{count})', { count: hiddenCount }), color: TOGGLE_TAG_COLOR }}
             onClick={() => setTagsExpanded(true)}
             className="tag-chip-toggle-more"
           />
         )}
         {needsToggle && expanded && (
           <TagChip
-            tag={{ name: 'Show less', color: TOGGLE_TAG_COLOR }}
+            tag={{ name: t('Show less'), color: TOGGLE_TAG_COLOR }}
             onClick={() => setTagsExpanded(false)}
             className="tag-chip-toggle-more"
           />
@@ -154,7 +155,7 @@ export default function TagEditor({ media, selectedFilterTags, onToggleViewerFil
           <TagSearchFilters
             groups={groups}
             {...filterProps}
-            placeholder="Type to search or add a tag..."
+            placeholder={t('Type to search or add a tag...')}
             onSearchKeyDown={(e) => {
               if (e.key === 'Enter') addFromSearch()
             }}
@@ -163,7 +164,7 @@ export default function TagEditor({ media, selectedFilterTags, onToggleViewerFil
           <CollapsibleTagChipList
             tags={pickerTags}
             onTagClick={onPickTag}
-            emptyMessage="No matching tags — press Enter to create one"
+            emptyMessage={t('No matching tags — press Enter to create one')}
           />
 
           {canCreateNew && (

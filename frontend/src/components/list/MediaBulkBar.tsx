@@ -3,6 +3,7 @@ import { useQuery } from '@tanstack/react-query'
 
 import { fetchTags } from '../../api/client'
 import type { Tag } from '../../types'
+import { t, tf } from '../../i18n'
 import { SearchableTagMultiSelect } from '../TagChipSelect'
 
 interface Props {
@@ -39,7 +40,9 @@ export default function MediaBulkBar({
 }: Props) {
   const markDisabled = selectedCount < markMin || busy
   const markTitle =
-    selectedCount < markMin ? `Select at least ${markMin === 1 ? 'one file' : 'two files'}` : undefined
+    selectedCount < markMin
+      ? t(markMin === 1 ? 'Select at least one file' : 'Select at least two files')
+      : undefined
   const [tagPickerOpen, setTagPickerOpen] = useState(false)
   const [selectedTagIds, setSelectedTagIds] = useState<number[]>([])
   const { data: allTags = [] } = useQuery({
@@ -74,7 +77,7 @@ export default function MediaBulkBar({
             disabled={selectedCount === 0 || busy}
             onClick={onDownload}
           >
-            Download
+            {t('Download')}
           </button>
         )}
         {onShare && (
@@ -84,7 +87,7 @@ export default function MediaBulkBar({
             disabled={selectedCount === 0 || busy}
             onClick={onShare}
           >
-            Share
+            {t('Share')}
           </button>
         )}
         {onAddTags && (
@@ -95,12 +98,12 @@ export default function MediaBulkBar({
             onClick={() => setTagPickerOpen((open) => !open)}
             aria-expanded={tagPickerOpen}
           >
-            Add tags
+            {t('Add tags')}
           </button>
         )}
         {showMark && (
           <>
-            <span>Mark as</span>
+            <span>{t('Mark as')}</span>
             <button
               type="button"
               className="btn btn-small"
@@ -108,7 +111,7 @@ export default function MediaBulkBar({
               title={markTitle}
               onClick={() => onMark('identical')}
             >
-              Identical
+              {t('Identical')}
             </button>
             <button
               type="button"
@@ -117,7 +120,7 @@ export default function MediaBulkBar({
               title={markTitle}
               onClick={() => onMark('similar')}
             >
-              Similar
+              {t('Similar')}
             </button>
           </>
         )}
@@ -130,7 +133,7 @@ export default function MediaBulkBar({
             disabled={selectedCount === 0 || busy}
             onClick={onDiscard}
           >
-            Discard
+            {t('Discard')}
           </button>
         )}
         {onDelete && (
@@ -140,7 +143,7 @@ export default function MediaBulkBar({
             disabled={selectedCount === 0 || busy}
             onClick={onDelete}
           >
-            {deletePending ? 'Working…' : 'Permanent delete'}
+            {deletePending ? t('Working…') : t('Permanent delete')}
           </button>
         )}
       </div>
@@ -149,7 +152,7 @@ export default function MediaBulkBar({
           <SearchableTagMultiSelect
             tags={allTags}
             selectedIds={selectedTagIds}
-            searchPlaceholder="Search tags to add…"
+            searchPlaceholder={t('Search tags to add…')}
             onChange={setSelectedTagIds}
           />
           <div className="media-bulk-tag-picker-actions">
@@ -159,7 +162,7 @@ export default function MediaBulkBar({
               disabled={selectedCount === 0 || selectedNames.length === 0 || busy}
               onClick={() => void applyTags()}
             >
-              Add to selected ({selectedNames.length || 0})
+              {tf('Add to selected ({count})', { count: selectedNames.length || 0 })}
             </button>
             <button
               type="button"
@@ -170,7 +173,7 @@ export default function MediaBulkBar({
                 setSelectedTagIds([])
               }}
             >
-              Cancel
+              {t('Cancel')}
             </button>
           </div>
         </div>

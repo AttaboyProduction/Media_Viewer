@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 import { useMemo, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { fetchAppSettings } from '../api/client'
@@ -157,7 +158,7 @@ export default function TagFilterPanel({
       <TagListSearch
         items={list}
         searchCatalog={catalogReady ? catalog : undefined}
-        placeholder="Search all tags..."
+        placeholder={t('Search all tags...')}
         toolbarActions={toolbarActions}
         disabled={!hasTags}
         separateGroupSearch
@@ -185,7 +186,7 @@ export default function TagFilterPanel({
               activeNames={selectedTags}
               expanded={expanded}
               onExpandedChange={onExpandedChange}
-              emptyMessage={filtersActive ? 'No tags match this search' : 'No tags match'}
+              emptyMessage={filtersActive ? t('No tags match this search') : t('No tags match')}
             />
           )
         }}

@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 import { useEffect, useRef, useState } from 'react'
 
 import { useConfirm } from '../context/ConfirmContext'
@@ -50,7 +51,7 @@ export function SettingsPageSizeListEditor({
     if (!open) return
     if (dirty) {
       const discard = await confirm({
-        title: 'Discard unsaved changes?',
+        title: t('Discard unsaved changes?'),
         message: 'You edited the page-size list. Cancel and lose those changes?',
         confirmLabel: 'Discard',
         cancelLabel: 'Keep editing',

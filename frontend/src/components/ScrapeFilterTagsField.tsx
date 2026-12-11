@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 import { useMemo } from 'react'
 import type { Tag } from '../types'
 import TagChip from './TagChip'
@@ -47,10 +48,10 @@ export default function ScrapeFilterTagsField({
         onChange={(event) =>
           onRowTypeChange(event.target.value === 'tag_and' ? 'tag_and' : 'tag_or')
         }
-        aria-label="How selected tags in this row combine"
+        aria-label={t('How selected tags in this row combine')}
       >
-        <option value="tag_or">Tags — or</option>
-        <option value="tag_and">Tags — and</option>
+        <option value="tag_or">{t('Tags — or')}</option>
+        <option value="tag_and">{t('Tags — and')}</option>
       </select>
       <div className="scrape-filter-tags-picker-wrap">
         <SearchableTagMultiSelect
@@ -62,7 +63,7 @@ export default function ScrapeFilterTagsField({
           panelClassName="scrape-filter-tag-picker"
           selectedIds={selectedIds}
           onChange={handleIdsChange}
-          searchPlaceholder="Search library tags..."
+          searchPlaceholder={t('Search library tags...')}
           showSelectedPanel={false}
           showChipList={false}
           toolbarActions={

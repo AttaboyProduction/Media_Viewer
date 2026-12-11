@@ -15,6 +15,7 @@ class AppSettingsOut(BaseModel):
     display_tag_aliases: bool = False
     hide_scrape_page: bool = False
     theme: Literal["dark", "light", "system"] = "system"
+    language: Literal["en", "ru"] = "en"
     viewer_exclude_tags: str = ""
     viewer_exclude_tag_groups: str = ""
     viewer_hide_excluded_tags: bool = False
@@ -61,6 +62,7 @@ class AppSettingsPatch(BaseModel):
     display_tag_aliases: bool | None = None
     hide_scrape_page: bool | None = None
     theme: Literal["dark", "light", "system"] | None = None
+    language: Literal["en", "ru"] | None = None
     viewer_exclude_tags: str | None = None
     viewer_exclude_tag_groups: str | None = None
     viewer_hide_excluded_tags: bool | None = None

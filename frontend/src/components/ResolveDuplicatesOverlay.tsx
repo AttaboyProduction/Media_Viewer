@@ -1,3 +1,4 @@
+import { t, tf } from '../i18n'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 
@@ -87,8 +88,14 @@ export default function ResolveDuplicatesOverlay({ onClose }: { onClose: () => v
       current.kind === 'identical'
         ? (sessionTotals?.identical ?? kindQueue.length)
         : (sessionTotals?.similar ?? kindQueue.length)
-    const label = current.kind === 'identical' ? 'Identical' : 'Similar'
-    return `${label} ${posInKind} of ${kindTotal} · Group ${index + 1} of ${queue.length}`
+    const label = current.kind === 'identical' ? t('Identical') : t('Similar')
+    return tf('{label} {pos} of {total} · Group {group} of {queue}', {
+      label,
+      pos: posInKind,
+      total: kindTotal,
+      group: index + 1,
+      queue: queue.length,
+    })
   })()
 
   const goPrev = () => {
@@ -153,31 +160,29 @@ export default function ResolveDuplicatesOverlay({ onClose }: { onClose: () => v
         }}
       >
         <div className="resolve-duplicates-header">
-          <h2 id="resolve-duplicates-title">Resolve similar files</h2>
+          <h2 id="resolve-duplicates-title">{t('Resolve similar files')}</h2>
           <button type="button" className="btn btn-small" onClick={onClose}>
-            Close
+            {t('Close')}
           </button>
         </div>
         <p className="hint">
-          Identical groups first (merge into the larger file), then similar groups. Click a preview
-          to open the file viewer and ← / → only move between files in that group. With this panel
-          focused, ← / → move between groups (the Viewer behind does not change page).{' '}
-          <strong>Keep all</strong> keeps every file and clears the similar/identical mark so this
-          pair will not return after reload.{' '}
-          <strong>Keep selected, discard the rest</strong> keeps the checked files and discards the
-          unchecked ones in this group.
+          {t('Identical groups first (merge into the larger file), then similar groups. Click a preview to open the file viewer and ← / → only move between files in that group. With this panel focused, ← / → move between groups (the Viewer behind does not change page).')}
+          {' '}
+          <strong>{t('Keep all')}</strong> — {t('keeps every file and clears the similar/identical mark so this pair will not return after reload.')}
+          {' '}
+          <strong>{t('Keep selected, discard the rest')}</strong> — {t('keeps the checked files and discards the unchecked ones in this group.')}
         </p>
-        {isLoading && <div className="empty">Loading…</div>}
+        {isLoading && <div className="empty">{t('Loading…')}</div>}
         {error && (
           <div className="error">
-            {error instanceof Error ? error.message : 'Failed to load duplicates'}
+            {error instanceof Error ? error.message : t('Failed to load duplicates')}
           </div>
         )}
         {allClear && (
           <div className="empty">
             {sessionTotals && sessionTotals.identical + sessionTotals.similar === 0
-              ? 'No identical or similar files to resolve.'
-              : 'All groups resolved or skipped.'}
+              ? t('No identical or similar files to resolve.')
+              : t('All groups resolved or skipped.')}
           </div>
         )}
         {current && (
@@ -188,22 +193,22 @@ export default function ResolveDuplicatesOverlay({ onClose }: { onClose: () => v
                 className="btn btn-small"
                 disabled={!canPrev}
                 onClick={goPrev}
-                aria-label="Previous group"
+                aria-label={t('Previous group')}
               >
-                ← Previous
+                {t('← Previous')}
               </button>
               <div className="resolve-duplicates-progress">
                 <strong>{progressLabel}</strong>
-                {isFetching && !isLoading ? <span className="hint"> Updating…</span> : null}
+                {isFetching && !isLoading ? <span className="hint"> {t('Updating…')}</span> : null}
               </div>
               <button
                 type="button"
                 className="btn btn-small"
                 disabled={!canNext}
                 onClick={goNext}
-                aria-label="Next group"
+                aria-label={t('Next group')}
               >
-                Next →
+                {t('Next →')}
               </button>
             </div>
             <DuplicateGroupCard
@@ -214,7 +219,7 @@ export default function ResolveDuplicatesOverlay({ onClose }: { onClose: () => v
             />
             <div className="resolve-duplicates-actions">
               <button type="button" className="btn" onClick={skipCurrent}>
-                Skip
+                {t('Skip')}
               </button>
             </div>
           </>

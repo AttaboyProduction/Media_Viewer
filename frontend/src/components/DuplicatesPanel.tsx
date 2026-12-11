@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 import { useRef, useState } from 'react'
 import { useHorizontalWheelNav } from '../hooks/useHorizontalWheelNav'
 import { useQuery } from '@tanstack/react-query'
@@ -46,7 +47,7 @@ export default function DuplicatesPanel() {
         onClick={() => setExpanded((v) => !v)}
         aria-expanded={expanded}
       >
-        <h2>Similar files</h2>
+        <h2>{t('Similar files')}</h2>
         <span className="panel-collapse-toggle" aria-hidden="true">
           {expanded ? '^' : 'v'}
         </span>
@@ -54,23 +55,20 @@ export default function DuplicatesPanel() {
       {expanded && (
         <div ref={bodyRef} className="panel-collapse-body">
           <p className="hint">
-            Identical files look like the same picture or the same video (including different resolution).
-            Similar files are close picture matches such as crops or watermarks. Exact byte matches
-            were skipped while scraping. Click a preview to compare files in the viewer (← / → stay
-            in that group only).
+            {t('Identical files look like the same picture or the same video (including different resolution). Similar files are close picture matches such as crops or watermarks. Exact byte matches were skipped while scraping. Click a preview to compare files in the viewer (← / → stay in that group only).')}
           </p>
-          {isLoading && <div className="empty">Loading...</div>}
-          {error && <div className="error">Failed to load duplicates</div>}
+          {isLoading && <div className="empty">{t('Loading...')}</div>}
+          {error && <div className="error">{t('Failed to load duplicates')}</div>}
           {groups.length === 0 && !isLoading && (
-            <div className="empty">No similar files to review.</div>
+            <div className="empty">{t('No similar files to review.')}</div>
           )}
-          {pageGroups.some(({ kind }) => kind === 'identical') && <h3>Identical</h3>}
+          {pageGroups.some(({ kind }) => kind === 'identical') && <h3>{t('Identical')}</h3>}
           {pageGroups
             .filter(({ kind }) => kind === 'identical')
             .map(({ group }) => (
               <DuplicateGroupCard key={`i-${group.primary_id}`} group={group} kind="identical" />
             ))}
-          {pageGroups.some(({ kind }) => kind === 'similar') && <h3>Similar</h3>}
+          {pageGroups.some(({ kind }) => kind === 'similar') && <h3>{t('Similar')}</h3>}
           {pageGroups
             .filter(({ kind }) => kind === 'similar')
             .map(({ group }) => (

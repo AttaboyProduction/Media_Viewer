@@ -1,3 +1,5 @@
+import { t } from '../i18n'
+
 /** Display catalog for Settings → Shortcuts (not editable yet). */
 
 export type ShortcutEntry = {
@@ -64,11 +66,12 @@ export function shortcutGroups(
   const order: string[] = []
   const map = new Map<string, ShortcutEntry[]>()
   for (const entry of entries) {
-    if (!map.has(entry.group)) {
-      order.push(entry.group)
-      map.set(entry.group, [])
+    const group = t(entry.group)
+    if (!map.has(group)) {
+      order.push(group)
+      map.set(group, [])
     }
-    map.get(entry.group)!.push(entry)
+    map.get(group)!.push({ ...entry, group, action: t(entry.action) })
   }
   return order.map((group) => ({ group, items: map.get(group)! }))
 }

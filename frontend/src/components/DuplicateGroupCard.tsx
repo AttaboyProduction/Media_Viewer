@@ -1,3 +1,4 @@
+import { t, tf } from '../i18n'
 import { useEffect, useMemo, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 
@@ -34,8 +35,8 @@ function Preview({
         <button
           type="button"
           className="duplicate-preview-open"
-          title="Open to compare in the viewer"
-          aria-label={`Open file ${item.source_post_id} to compare`}
+          title={t('Open to compare in the viewer')}
+          aria-label={tf('Open file {id} to compare', { id: item.source_post_id })}
           onClick={() => onOpen(item.id)}
         >
           {thumb}
@@ -47,7 +48,7 @@ function Preview({
         #{item.source_post_id} · {item.media_type}
         {formatSize(item.file_size) ? ` · ${formatSize(item.file_size)}` : ''}
         {item.rating.my_rating != null ? ` · ${item.rating.my_rating}★` : ''}
-        {item.is_discarded ? ' · discarded' : ''}
+        {item.is_discarded ? ` · ${t('discarded')}` : ''}
       </div>
     </div>
   )
@@ -149,7 +150,7 @@ export default function DuplicateGroupCard({
                     checked={keepId === item.id}
                     onChange={() => setKeepId(item.id)}
                   />
-                  Keep this
+                  {t('Keep this')}
                 </label>
               )}
               {pickingKeep && (
@@ -165,11 +166,11 @@ export default function DuplicateGroupCard({
                       )
                     }
                   />
-                  Keep
+                  {t('Keep')}
                 </label>
               )}
               {!canMerge && !pickingKeep && (
-                <h3>{item.id === group.primary_id ? 'Existing' : 'Match'}</h3>
+                <h3>{item.id === group.primary_id ? t('Existing') : t('Match')}</h3>
               )}
               <Preview
                 item={item}
@@ -183,7 +184,7 @@ export default function DuplicateGroupCard({
                   disabled={busy}
                   onClick={() => resolve.mutate({ id: item.id, action: 'discard' })}
                 >
-                  Discard
+                  {t('Discard')}
                 </button>
               </div>
             </div>
@@ -193,7 +194,7 @@ export default function DuplicateGroupCard({
       <div className="actions">
         {canMerge && rated.length > 1 && (
             <label className="duplicate-rating-pick">
-              Rating to keep
+              {t('Rating to keep')}
               <select
                 value={ratingFrom}
                 onChange={(e) => setRatingFrom(e.target.value ? Number(e.target.value) : '')}
@@ -213,7 +214,7 @@ export default function DuplicateGroupCard({
             disabled={busy || group.items.length < 2}
             onClick={autoResolveLarger}
           >
-            {merge.isPending ? 'Merging…' : 'Auto-resolve (keep larger)'}
+            {merge.isPending ? t('Merging…') : t('Auto-resolve (keep larger)')}
           </button>
         )}
         {canMerge && (
@@ -223,7 +224,7 @@ export default function DuplicateGroupCard({
             disabled={busy || group.items.every((item) => item.id === keepId)}
             onClick={() => mergeInto(keepId)}
           >
-            {merge.isPending && !wizard ? 'Merging…' : 'Merge into selected'}
+            {merge.isPending && !wizard ? t('Merging…') : t('Merge into selected')}
           </button>
         )}
         <button
@@ -231,9 +232,9 @@ export default function DuplicateGroupCard({
           className="btn"
           disabled={busy}
           onClick={() => keep.mutate(group.items.map((item) => item.id))}
-          title="Keep every file in this group; they will not show as similar/identical again"
+          title={t('Keep every file in this group; they will not show as similar/identical again')}
         >
-          Keep all
+          {t('Keep all')}
         </button>
         {pickingKeep ? (
           <>
@@ -242,9 +243,9 @@ export default function DuplicateGroupCard({
               className="btn btn-primary"
               disabled={busy || checkedKeep.length === 0}
               onClick={() => keep.mutate(checkedKeep)}
-              title="Keep checked files; discard the rest of this group"
+              title={t('Keep checked files; discard the rest of this group')}
             >
-              Keep selected, discard the rest
+              {t('Keep selected, discard the rest')}
             </button>
             {!wizard && (
               <button
@@ -253,7 +254,7 @@ export default function DuplicateGroupCard({
                 disabled={busy}
                 onClick={() => setPickingKeep(false)}
               >
-                Cancel
+                {t('Cancel')}
               </button>
             )}
           </>
@@ -263,21 +264,21 @@ export default function DuplicateGroupCard({
             className="btn"
             disabled={busy}
             onClick={() => setPickingKeep(true)}
-            title="Choose which files to keep; unchecked files in this group are discarded"
+            title={t('Choose which files to keep; unchecked files in this group are discarded')}
           >
-            Keep selected, discard the rest
+            {t('Keep selected, discard the rest')}
           </button>
         )}
       </div>
       {merge.isError && (
-        <p className="error">{merge.error instanceof Error ? merge.error.message : 'Merge failed'}</p>
+        <p className="error">{merge.error instanceof Error ? merge.error.message : t('Merge failed')}</p>
       )}
       {keep.isError && (
-        <p className="error">{keep.error instanceof Error ? keep.error.message : 'Keep failed'}</p>
+        <p className="error">{keep.error instanceof Error ? keep.error.message : t('Keep failed')}</p>
       )}
       {resolve.isError && (
         <p className="error">
-          {resolve.error instanceof Error ? resolve.error.message : 'Action failed'}
+          {resolve.error instanceof Error ? resolve.error.message : t('Action failed')}
         </p>
       )}
       {compareId !== null ? (

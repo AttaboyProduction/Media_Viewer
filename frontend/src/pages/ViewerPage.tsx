@@ -39,6 +39,7 @@ import {
   targetGlobalIndexForDetailNav,
 } from '../utils/mediaViewerActions'
 import { registerEscapeHandler } from '../utils/escapeStack'
+import { t, tf } from '../i18n'
 import MediaCardThumb from '../components/MediaCardThumb'
 import {
   useCallback,
@@ -130,7 +131,7 @@ function MediaCard({
             checked={selected}
             readOnly
             tabIndex={-1}
-            aria-label={`Select #${item.source_post_id}`}
+            aria-label={tf('Select #{id}', { id: item.source_post_id })}
             onMouseDown={(e) => onSelectPointerDown?.(e, item.id)}
           />
         </label>
@@ -144,7 +145,7 @@ function MediaCard({
         />
       </ContentHideMedia>
       <div className="media-card-meta">
-        {item.rating.my_rating ? <StarsDisplay score={item.rating.my_rating} size="sm" /> : 'Unrated'}
+        {item.rating.my_rating ? <StarsDisplay score={item.rating.my_rating} size="sm" /> : t('Unrated')}
         {' · '}
         {item.media_type}
         {/* Only unresolved later/related items — dismissed keep-both pairs stay quiet */}
@@ -152,13 +153,13 @@ function MediaCard({
         item.id > item.duplicate_of_id &&
         item.duplicate_kind !== 'dismissed'
           ? item.duplicate_kind === 'identical'
-            ? ' · identical'
-            : ' · similar'
+            ? t(' · identical')
+            : t(' · similar')
           : ''}
         {item.is_discarded ? (
           <>
             {' · '}
-            <span className="media-card-discarded">discarded</span>
+            <span className="media-card-discarded">{t('discarded')}</span>
           </>
         ) : null}
       </div>
@@ -811,10 +812,10 @@ export default function ViewerPage() {
             resetBrowseSession()
           }}
         >
-          <option value="">All types</option>
-          <option value="image">Images</option>
-          <option value="gif">GIFs</option>
-          <option value="video">Videos</option>
+          <option value="">{t('All types')}</option>
+          <option value="image">{t('Images')}</option>
+          <option value="gif">{t('GIFs')}</option>
+          <option value="video">{t('Videos')}</option>
         </select>
         <select
           value={
@@ -832,11 +833,11 @@ export default function ViewerPage() {
             resetBrowseSession()
           }}
         >
-          <option value="">Any rating</option>
-          <option value="unrated">Without rating</option>
+          <option value="">{t('Any rating')}</option>
+          <option value="unrated">{t('Without rating')}</option>
           {[5, 4, 3, 2, 1].map((r) => (
             <option key={r} value={r}>
-              {r}{r != 5 ? '+' : ``} stars
+              {r}{r != 5 ? '+' : ``} {t('stars')}
             </option>
           ))}
         </select>
@@ -857,16 +858,16 @@ export default function ViewerPage() {
           }}
           disabled={!settingsReady}
         >
-          <option value="date_desc">Newest</option>
-          <option value="date_asc">Oldest</option>
-          <option value="rating_desc">Highest rated</option>
-          <option value="rating_asc">Lowest rated</option>
+          <option value="date_desc">{t('Newest')}</option>
+          <option value="date_asc">{t('Oldest')}</option>
+          <option value="rating_desc">{t('Highest rated')}</option>
+          <option value="rating_asc">{t('Lowest rated')}</option>
           {sort === 'random' && randomSeed > 0 ? (
             <option value={`random:${randomSeed}`} hidden>
-              Random
+              {t('Random')}
             </option>
           ) : null}
-          <option value="random">Random</option>
+          <option value="random">{t('Random')}</option>
         </select>
         <button
           type="button"
@@ -883,16 +884,16 @@ export default function ViewerPage() {
           title={
             hasHiddenConfig
               ? undefined
-              : 'Choose hidden tags or groups in Settings → Hidden tags'
+              : t('Choose hidden tags or groups in Settings → Hidden tags')
           }
           onClick={toggleHideExcluded}
         >
           {/* No label guess before settings arrive — it would flip once loaded. */}
           {hideExcluded === null
-            ? 'Hidden tags'
+            ? t('Hidden tags')
             : hideExcluded
-              ? 'Show hidden tags'
-              : 'Hide hidden tags'}
+              ? t('Show hidden tags')
+              : t('Hide hidden tags')}
         </button>
         {hasPendingReveals && (
           <button
@@ -901,7 +902,7 @@ export default function ViewerPage() {
             disabled={revealing}
             onClick={() => void revealAllPending()}
           >
-            Show hidden content
+            {t('Show hidden content')}
           </button>
         )}
         <button
@@ -916,11 +917,11 @@ export default function ViewerPage() {
           disabled={includeDiscarded === null || includeDiscardedMutation.isPending}
           onClick={toggleIncludeDiscarded}
         >
-          {includeDiscarded ? 'Hide discarded' : 'Show discarded'}
+          {includeDiscarded ? t('Hide discarded') : t('Show discarded')}
         </button>
         {hasDuplicates && (
           <button type="button" className="btn btn-small" onClick={openResolveDuplicates}>
-            Resolve similar
+            {t('Resolve similar')}
           </button>
         )}
         {sidebarLayout && data && (
@@ -930,21 +931,21 @@ export default function ViewerPage() {
             disabled={bulkBusy || data.items.length === 0}
             onClick={toggleSelectMode}
           >
-            {selectMode ? 'Clear selection' : 'Select'}
+            {selectMode ? t('Clear selection') : t('Select')}
           </button>
         )}
         {sidebarLayout && selectMode && (
-          <span className="viewer-selected-count">{selectedIds.length} selected</span>
+          <span className="viewer-selected-count">{tf('{count} selected', { count: selectedIds.length })}</span>
         )}
       </div>
 
-      {showLoading && <div className="empty">Loading...</div>}
-      {error && <div className="error">Failed to load media</div>}
+      {showLoading && <div className="empty">{t('Loading...')}</div>}
+      {error && <div className="error">{t('Failed to load media')}</div>}
       {mediaQueryEnabled &&
         data &&
         data.items.length === 0 &&
         !isFetching &&
-        selectedTags.length === 0 && <div className="empty">No media yet.</div>}
+        selectedTags.length === 0 && <div className="empty">{t('No media yet.')}</div>}
 
       {data && sidebarLayout && (
         <div className="viewer-with-sidebar">
@@ -1002,7 +1003,7 @@ export default function ViewerPage() {
               )}
               empty={
                 !isFetching && selectedTags.length > 0 ? (
-                  <div className="empty">No media matches these tags.</div>
+                  <div className="empty">{t('No media matches these tags.')}</div>
                 ) : undefined
               }
               pagination={{
@@ -1053,10 +1054,10 @@ export default function ViewerPage() {
                   disabled={bulkBusy || data.items.length === 0}
                   onClick={toggleSelectMode}
                 >
-                  {selectMode ? 'Clear selection' : 'Select'}
+                  {selectMode ? t('Clear selection') : t('Select')}
                 </button>
                 {selectMode && (
-                  <span className="viewer-selected-count">{selectedIds.length} selected</span>
+                  <span className="viewer-selected-count">{tf('{count} selected', { count: selectedIds.length })}</span>
                 )}
               </>
             ),
@@ -1092,7 +1093,7 @@ export default function ViewerPage() {
           )}
           empty={
             !isFetching && selectedTags.length > 0 ? (
-              <div className="empty">No media matches these tags.</div>
+              <div className="empty">{t('No media matches these tags.')}</div>
             ) : undefined
           }
           pagination={{

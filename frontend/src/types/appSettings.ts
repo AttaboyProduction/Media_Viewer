@@ -11,6 +11,9 @@ export type GridThumbnailSize = 'compact' | 'normal' | 'large'
 
 export type UntypedTagGroup = 'unknown' | 'default'
 
+/** UI language; keys of the i18n folder files. Missing translations fall back to English. */
+export type AppLanguage = 'en' | 'ru'
+
 export type TagsSortMode = 'name' | 'order'
 
 export type TagsAutoOrderMode = 'end' | 'by_name'
@@ -36,6 +39,7 @@ export interface AppSettings {
   display_tag_aliases: boolean
   hide_scrape_page: boolean
   theme: 'dark' | 'light' | 'system'
+  language: AppLanguage
   viewer_exclude_tags: string
   viewer_exclude_tag_groups: string
   viewer_hide_excluded_tags: boolean
@@ -108,6 +112,7 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   display_tag_aliases: false,
   hide_scrape_page: false,
   theme: 'system',
+  language: 'en',
   viewer_exclude_tags: '',
   viewer_exclude_tag_groups: '',
   viewer_hide_excluded_tags: false,

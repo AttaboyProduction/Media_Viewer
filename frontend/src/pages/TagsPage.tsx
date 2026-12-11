@@ -14,6 +14,7 @@ import { usePageClamp } from '../hooks/usePageClamp'
 import { usePersistedPageSize } from '../hooks/usePersistedPageSize'
 import { useTagSearch } from '../hooks/useTagSearch'
 import { DEFAULT_APP_SETTINGS } from '../types/appSettings'
+import { t, tf } from '../i18n'
 import FormField from '../components/FormField'
 import TagAliasCell from '../components/TagAliasCell'
 import TagChip, { type TagChipData } from '../components/TagChip'
@@ -102,7 +103,7 @@ function KeybindCell({ tag, tags, onAssign, onClear }: KeybindCellProps) {
   if (capturing) {
     return (
       <span className="keybind-cell">
-        <span className="keybind-capturing">Press a key… (Esc cancels)</span>
+        <span className="keybind-capturing">{t('Press a key… (Esc cancels)')}</span>
         {error && <span className="keybind-error">{error}</span>}
       </span>
     )
@@ -118,9 +119,9 @@ function KeybindCell({ tag, tags, onAssign, onClear }: KeybindCellProps) {
             setError(null)
             setCapturing(true)
           }}
-          title="Assign a keyboard shortcut for this tag"
+          title={t('Assign a keyboard shortcut for this tag')}
         >
-          Set key
+          {t('Set key')}
         </button>
         {error && <span className="keybind-error">{error}</span>}
       </span>
@@ -136,7 +137,7 @@ function KeybindCell({ tag, tags, onAssign, onClear }: KeybindCellProps) {
           setError(null)
           setCapturing(true)
         }}
-        title="Change this key"
+        title={t('Change this key')}
       >
         <kbd>{formatKeybindDisplay(tag.keybind)}</kbd>
       </button>
@@ -146,11 +147,14 @@ function KeybindCell({ tag, tags, onAssign, onClear }: KeybindCellProps) {
         onClick={() => {
           setError(null)
           void onClear(tag).catch((err: unknown) => {
-            setError(err instanceof Error ? err.message : 'Failed to clear key')
+            setError(err instanceof Error ? err.message : t('Failed to clear key'))
           })
         }}
-        title="Remove this key"
-        aria-label={`Remove key ${formatKeybindDisplay(tag.keybind)} from ${tag.name}`}
+        title={t('Remove this key')}
+        aria-label={tf('Remove key {key} from {tag}', {
+          key: formatKeybindDisplay(tag.keybind),
+          tag: tag.name,
+        })}
       >
         ×
       </button>
@@ -286,37 +290,37 @@ export default function TagsPage() {
   return (
     <div ref={pageRef} className="page">
       <div className="page-header">
-        <h2 className="page-title">Tags</h2>
+        <h2 className="page-title">{t('Tags')}</h2>
         <div className="page-header-actions">
           <Link to="/tags/add" className="btn btn-primary">
-            Add tags
+            {t('Add tags')}
           </Link>
           <Link to="/tags/groups" className="btn">
-            Tag groups
+            {t('Tag groups')}
           </Link>
           <Link to="/tags/settings" className="btn">
-            Tag settings
+            {t('Tag settings')}
           </Link>
         </div>
       </div>
 
       <div className="panel">
-        <FormField label="Search">
-          <TagSearchFilters groups={groups} placeholder="Search tags..." {...filterProps} />
+        <FormField label={t('Search')}>
+          <TagSearchFilters groups={groups} placeholder={t('Search tags...')} {...filterProps} />
         </FormField>
 
         <div className="table-wrap table-wrap-tag-groups">
           <table>
             <thead>
               <tr>
-                <th className="drag-col" aria-label="Reorder" />
-                <th>Order</th>
-                <th>Name</th>
-                <th>Preview</th>
-                <th>Groups</th>
-                <th>Usage</th>
-                <th>Key</th>
-                <th>Aliases</th>
+                <th className="drag-col" aria-label={t('Reorder')} />
+                <th>{t('Order')}</th>
+                <th>{t('Name')}</th>
+                <th>{t('Preview')}</th>
+                <th>{t('Groups')}</th>
+                <th>{t('Usage')}</th>
+                <th>{t('Key')}</th>
+                <th>{t('Aliases')}</th>
                 <th></th>
               </tr>
             </thead>
@@ -371,7 +375,7 @@ export default function TagsPage() {
                     <span
                       className="drag-handle"
                       draggable
-                      title="Drag to reorder within group"
+                      title={t('Drag to reorder within group')}
                       onDragStart={(e) => {
                         dropHandledRef.current = false
                         dragFromIdRef.current = tag.id
@@ -467,15 +471,15 @@ export default function TagsPage() {
                       disabled={deleteMutation.isPending}
                       onClick={async () => {
                         const ok = await confirm({
-                          title: 'Delete tag',
-                          message: `Delete tag "${tag.name}"?`,
-                          confirmLabel: 'Delete',
+                          title: t('Delete tag'),
+                          message: tf('Delete tag "{name}"?', { name: tag.name }),
+                          confirmLabel: t('Delete'),
                           danger: true,
                         })
                         if (ok) deleteMutation.mutate(tag.id)
                       }}
                     >
-                      Delete
+                      {t('Delete')}
                     </button>
                   </td>
                 </tr>
@@ -484,7 +488,7 @@ export default function TagsPage() {
           </table>
         </div>
 
-        {filtered.length === 0 && <div className="empty">No tags match your filters.</div>}
+        {filtered.length === 0 && <div className="empty">{t('No tags match your filters.')}</div>}
 
         {filtered.length > 0 && (
           <PaginationBar
@@ -498,9 +502,9 @@ export default function TagsPage() {
             pageSize={pageSize ?? DEFAULT_APP_SETTINGS.tags_page_size}
             pageSizeOptions={[
               ...tagsPageSizeOptions,
-              { value: 0, label: 'All' },
+              { value: 0, label: t('All') },
             ]}
-            pageSizeLabel="Per page"
+            pageSizeLabel={t('Per page')}
             onPageSizeChange={changePageSize}
             pageSizeDisabled={!pageSizeReady || pageSizePending}
           />

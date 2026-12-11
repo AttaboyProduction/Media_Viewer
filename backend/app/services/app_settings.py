@@ -12,9 +12,13 @@ from backend.app.services.tag_group_colors import (
 
 DisplayMode = Literal["browser", "window"]
 ThemePreference = Literal["dark", "light", "system"]
+# Frontend-localization folder lists the concrete codes; backend only validates the shape.
+LanguageCode = Literal["en", "ru"]
 
 _DEFAULTS: dict = {
     "display_mode": "browser",
+    # UI language for all frontend text; missing key falls back to English.
+    "language": "en",
     # False = display aliases as their canonical tag (merged); True = raw tag rows as stored.
     "display_tag_aliases": False,
     "hide_scrape_page": False,
@@ -204,6 +208,8 @@ def _normalize_settings(data: dict) -> dict:
         merged["display_mode"] = "browser"
     if merged["theme"] not in ("dark", "light", "system"):
         merged["theme"] = "system"
+    if merged.get("language") not in ("en", "ru"):
+        merged["language"] = "en"
     merged["display_tag_aliases"] = bool(merged.get("display_tag_aliases", False))
     merged["hide_scrape_page"] = bool(merged.get("hide_scrape_page", False))
     merged["viewer_hide_excluded_tags"] = bool(merged.get("viewer_hide_excluded_tags", False))
@@ -388,6 +394,11 @@ def get_display_mode() -> DisplayMode:
 
 def get_display_tag_aliases() -> bool:
     return bool(load_app_settings().get("display_tag_aliases", False))
+
+
+def get_ui_language() -> str:
+    """UI language code for the frontend; unknown values normalize to 'en'."""
+    return str(load_app_settings().get("language", "en"))
 
 
 def scrape_page_enabled() -> bool:

@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties } from 'react'
 import type { Tag, TagGroup } from '../types'
 import { registerEscapeHandler } from '../utils/escapeStack'
@@ -97,7 +98,7 @@ export default function TagGroupAssignments({
             group={group}
             small
             clickable
-            title="Click to change group"
+            title={t('Click to change group')}
             onClick={() =>
               setMenu((current) =>
                 current?.kind === 'replace' && current.fromId === group.id
@@ -118,7 +119,7 @@ export default function TagGroupAssignments({
             onClick={() =>
               setMenu((current) => (current?.kind === 'add' ? null : { kind: 'add' }))
             }
-            aria-label="Add tag group"
+            aria-label={t('Add tag group')}
             aria-expanded={menu?.kind === 'add'}
           >
             +

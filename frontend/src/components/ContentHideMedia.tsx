@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 import type { ReactNode, MouseEvent } from 'react'
 
 import { useContentHide } from '../hooks/useContentHide'
@@ -48,7 +49,7 @@ export default function ContentHideMedia({
             className="content-hide-overlay"
             onClick={onReveal}
             disabled={revealing}
-            aria-label="Show hidden content"
+            aria-label={t('Show hidden content')}
           >
             <span className="content-hide-overlay-label">Show hidden content</span>
           </button>

@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useMemo, useState } from 'react'
 
@@ -80,7 +81,7 @@ export default function ContentHideRulesEditor({
 
   const listSummary =
     rules.length === 0
-      ? 'No rules'
+      ? t('No rules')
       : `${rules.length} rule${rules.length === 1 ? '' : 's'}`
 
   return (
@@ -111,7 +112,7 @@ export default function ContentHideRulesEditor({
           <div className="content-hide-rules-list-body">
             {rules.length === 0 && (
               <p className="settings-hint">
-                No hide rules yet. Add a rule with one or more tags to blur matching media.
+                {t('No hide rules yet. Add a rule with one or more tags to blur matching media.')}
               </p>
             )}
             {rules.map((rule, index) => (
@@ -233,7 +234,7 @@ function ContentHideRuleRow({
       </div>
       {open && (
         <div className="content-hide-rule-body">
-          <SettingsOption label="Name">
+          <SettingsOption label={t('Name')}>
             <input
               type="text"
               value={labelDraft}
@@ -280,11 +281,11 @@ function ContentHideRuleRow({
               onChange({ tag_names: names })
             }}
           />
-          <SettingsOption label="Reveal message (optional)">
+          <SettingsOption label={t('Reveal message (optional)')}>
             <input
               type="text"
               value={messageDraft}
-              placeholder="e.g. Are you older than 18?"
+              placeholder={t('e.g. Are you older than 18?')}
               onFocus={() => setMessageFocused(true)}
               onChange={(e) => setMessageDraft(e.target.value)}
               onBlur={commitMessage}

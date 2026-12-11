@@ -1,3 +1,5 @@
+import { t } from '../i18n'
+
 /** Raw skip reasons rolled into the Already in library Skipped group. */
 export const ALREADY_IN_LIBRARY_SKIP_REASONS = new Set([
   'already_have',
@@ -44,8 +46,8 @@ const ALREADY_IN_LIBRARY_SUBLABELS: Record<string, string> = {
 }
 
 export function scrapeLibraryUpdatedDetail(detail: string | undefined): string | null {
-  if (detail === 'file') return 'Updated file'
-  if (detail === 'info') return 'Updated info'
+  if (detail === 'file') return t('Updated file')
+  if (detail === 'info') return t('Updated info')
   return null
 }
 
@@ -56,7 +58,7 @@ export function scrapeLibraryUpdatedLine(item: {
 }): string {
   const fromDetail = scrapeLibraryUpdatedDetail(item.detail)
   if (fromDetail) return fromDetail
-  return 'Updated info'
+  return t('Updated info')
 }
 
 export function scrapeSkipReasonGroupKey(reason: string): string {
@@ -66,12 +68,14 @@ export function scrapeSkipReasonGroupKey(reason: string): string {
 }
 
 export function scrapeSkipReasonSublabel(reason: string): string | null {
-  return ALREADY_IN_LIBRARY_SUBLABELS[reason.trim()] ?? null
+  const key = ALREADY_IN_LIBRARY_SUBLABELS[reason.trim()]
+  return key ? t(key) : null
 }
 
 export function scrapeSkipReasonLabel(reason: string): string {
   const key = scrapeSkipReasonGroupKey(reason)
-  return LABELS[key] ?? key.replace(/_/g, ' ')
+  const label = LABELS[key]
+  return label ? t(label) : key.replace(/_/g, ' ')
 }
 
 export function sortScrapeSkipReasons(reasons: Iterable<string>): string[] {
