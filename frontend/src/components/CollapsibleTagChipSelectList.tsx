@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { t } from '../i18n'
 import { useQuery } from '@tanstack/react-query'
 import { fetchAppSettings } from '../api/client'
 import type { Tag } from '../types'
@@ -88,7 +89,7 @@ export default function CollapsibleTagChipSelectList(props: Props) {
   }
 
   if (sorted.length === 0) {
-    return <div className="tag-picker-empty">{emptyMessage}</div>
+    return <div className="tag-picker-empty">{t(emptyMessage)}</div>
   }
 
   return (

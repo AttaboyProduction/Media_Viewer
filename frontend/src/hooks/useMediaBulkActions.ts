@@ -20,6 +20,7 @@ import {
   webShareNeedsNotice,
   webShareStepOptions,
 } from '../utils/mediaViewerActions'
+import { t, tf } from '../i18n'
 
 type BulkAction = 'discard' | 'delete' | 'mark' | 'add_tags'
 
@@ -152,7 +153,7 @@ export function useMediaBulkActions({
       if (files.length === 0) return
       await downloadMediaFiles(files)
     } catch (err) {
-      setTransferMessage(err instanceof Error ? err.message : 'Download failed')
+      setTransferMessage(err instanceof Error ? err.message : t('Download failed'))
     } finally {
       setTransferBusy(false)
     }
@@ -171,12 +172,12 @@ export function useMediaBulkActions({
         const only = files[0]
         const row = rows[0]
         if (row && row.file_size != null && row.file_size > WEB_SHARE_MAX_BYTES) {
-          const sizeLabel = formatFileSize(row.file_size) || 'over 50 MB'
+          const sizeLabel = formatFileSize(row.file_size) || t('over 50 MB')
           const ok = await confirm({
-            title: 'File too large to share',
-            message: `Windows cannot share a file larger than about 50 MB through the share sheet (this file is ${sizeLabel}). Download it instead?`,
-            confirmLabel: 'Download',
-            cancelLabel: 'Cancel',
+            title: t('File too large to share'),
+            message: tf('Windows cannot share a file larger than about 50 MB through the share sheet (this file is {size}). Download it instead?', { size: sizeLabel }),
+            confirmLabel: t('Download'),
+            cancelLabel: t('Cancel'),
           })
           if (!ok) return
           await downloadMediaFiles(files)
@@ -194,8 +195,8 @@ export function useMediaBulkActions({
 
       const prepared = await prepareShareMediaFiles(files)
       const oversizedLabels = prepared.tooLarge.map((index) => {
-        const name = files[index]?.filename || `File ${index + 1}`
-        const size = formatFileSize(prepared.built[index]?.size) || 'over 50 MB'
+        const name = files[index]?.filename || tf('File {index}', { index: index + 1 })
+        const size = formatFileSize(prepared.built[index]?.size) || t('over 50 MB')
         return `${name} (${size})`
       })
 
@@ -240,7 +241,7 @@ export function useMediaBulkActions({
           const result = await sharePreparedBatch(prepared, batchIndex)
           if (result.status === 'cancelled' || result.status === 'failed') {
             if (result.status === 'failed') {
-              setTransferMessage('Share failed — open Share again for the remaining files')
+              setTransferMessage(t('Share failed — open Share again for the remaining files'))
             }
             break
           }
@@ -280,7 +281,7 @@ export function useMediaBulkActions({
         }
       }
     } catch (err) {
-      setTransferMessage(err instanceof Error ? err.message : 'Share failed')
+      setTransferMessage(err instanceof Error ? err.message : t('Share failed'))
     } finally {
       setTransferBusy(false)
     }
@@ -289,9 +290,9 @@ export function useMediaBulkActions({
   const handleBulkDiscard = async () => {
     if (selectedIds.length === 0) return
     const ok = await confirm({
-      title: 'Discard selected?',
-      message: `Discard ${selectedIds.length} item(s) from viewing?`,
-      confirmLabel: 'Discard',
+      title: t('Discard selected?'),
+      message: tf('Discard {count} item(s) from viewing?', { count: selectedIds.length }),
+      confirmLabel: t('Discard'),
     })
     if (ok) bulkMutation.mutate({ ids: [...selectedIds], action: 'discard' })
   }
@@ -299,9 +300,9 @@ export function useMediaBulkActions({
   const handleBulkDelete = async () => {
     if (selectedIds.length === 0) return
     const ok = await confirm({
-      title: 'Delete selected?',
-      message: `Permanently delete ${selectedIds.length} item(s) and all metadata? This cannot be undone.`,
-      confirmLabel: 'Delete',
+      title: t('Delete selected?'),
+      message: tf('Permanently delete {count} item(s) and all metadata? This cannot be undone.', { count: selectedIds.length }),
+      confirmLabel: t('Delete'),
       danger: true,
     })
     if (ok) bulkMutation.mutate({ ids: [...selectedIds], action: 'delete' })
@@ -310,9 +311,9 @@ export function useMediaBulkActions({
   const handleBulkMark = async (kind: 'identical' | 'similar') => {
     if (selectedIds.length < 2) return
     const ok = await confirm({
-      title: kind === 'identical' ? 'Mark as identical?' : 'Mark as similar?',
-      message: `Link ${selectedIds.length} files as ${kind}. The earliest file stays the primary.`,
-      confirmLabel: 'Mark',
+      title: kind === 'identical' ? t('Mark as identical?') : t('Mark as similar?'),
+      message: tf('Link {count} files as {kind}. The earliest file stays the primary.', { count: selectedIds.length, kind: kind === 'identical' ? t('Identical') : t('Similar') }),
+      confirmLabel: t('Mark'),
     })
     if (ok) markMutation.mutate({ ids: [...selectedIds], kind })
   }
@@ -326,7 +327,7 @@ export function useMediaBulkActions({
     markMutation.isError && markMutation.error instanceof Error
       ? markMutation.error.message
       : markMutation.isError
-        ? 'Mark failed'
+        ? t('Mark failed')
         : null
 
   return {

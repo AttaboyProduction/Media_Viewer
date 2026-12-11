@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 import { useMemo, useState, type KeyboardEventHandler } from 'react'
 import type { TagGroup } from '../types'
 import { matchesTagSearch, type SearchMatchMode } from '../utils/tagSort'
@@ -115,7 +116,7 @@ export function GroupFilterPanel({
         onChange={setSearch}
         mode={matchMode}
         onModeChange={setMatchMode}
-        placeholder="Search groups..."
+        placeholder={t('Search groups...')}
         inputClassName="tag-add-search"
         stacked={stackedSearch}
       />
@@ -157,7 +158,7 @@ export function GroupFilterPanel({
             className={`btn btn-small tag-group-include-all${includeAllTags ? ' btn-primary' : ''}`}
             onClick={onIncludeAllTags}
             aria-pressed={includeAllTags}
-            title="Show every tag in the selected groups, not only tags on this page"
+            title={t('Show every tag in the selected groups, not only tags on this page')}
           >
             Include all tags
           </button>

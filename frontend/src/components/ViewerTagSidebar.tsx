@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { t, tf, translateGroupLabel } from '../i18n'
 import type { MediaItem, Tag, TagGroup } from '../types'
 import { DEFAULT_APP_SETTINGS } from '../types/appSettings'
 import { readableTagColor, themeSurfaceColors } from '../utils/colorContrast'
@@ -149,7 +150,7 @@ export default function ViewerTagSidebar({
           }
           const ordered = [...groups.entries()].sort((a, b) => a[1].order - b[1].order)
           if (ordered.length === 0) {
-            return <p className="settings-hint">No tags on this page.</p>
+            return <p className="settings-hint">{t('No tags on this page.')}</p>
           }
           return (
             <div className="viewer-tag-groups">
@@ -164,7 +165,7 @@ export default function ViewerTagSidebar({
                 const visible = expanded ? ranked : ranked.slice(0, PER_GROUP)
                 return (
                   <section key={key}>
-                    <h3 className="viewer-tag-group-title">{decodeHtmlEntities(group.label)}</h3>
+                    <h3 className="viewer-tag-group-title">{decodeHtmlEntities(translateGroupLabel(group.label))}</h3>
                     <ul>
                       {visible.map((row) => (
                         <li key={row.name}>
@@ -199,7 +200,7 @@ export default function ViewerTagSidebar({
                           })
                         }
                       >
-                        {expanded ? 'Show less' : `Show more (+${ranked.length - PER_GROUP})`}
+                        {expanded ? t('Show less') : tf('Show more (+{count})', { count: ranked.length - PER_GROUP })}
                       </button>
                     )}
                   </section>

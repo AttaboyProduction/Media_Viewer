@@ -1,3 +1,4 @@
+import { t, tf } from '../i18n'
 import { useMemo, useState, type ReactNode } from 'react'
 import type { ScrapeListName, ScrapeRetryWhich } from '../api/client'
 import type { ScrapeSkippedItem, ScrapeSourcePanel as ScrapeSourcePanelData } from '../types'
@@ -58,7 +59,7 @@ function SkippedLibraryLink({
       className="scrape-skipped-library-link btn btn-small"
       onClick={() => onOpen(id)}
     >
-      Open in library
+      {t('Open in library')}
     </button>
   )
 }
@@ -121,7 +122,7 @@ function QueueSection({
             disabled={runDisabled}
             title={runTitle}
           >
-            Run
+            {t('Run')}
           </button>
         ) : null}
         {onRetry ? (
@@ -132,7 +133,7 @@ function QueueSection({
             disabled={retryDisabled}
             title={retryTitle}
           >
-            Retry
+            {t('Retry')}
           </button>
         ) : null}
         <button
@@ -142,7 +143,7 @@ function QueueSection({
           disabled={clearDisabled}
           title={clearTitle}
         >
-          Clear
+          {t('Clear')}
         </button>
       </div>
       {open ? children : null}
@@ -246,14 +247,14 @@ export default function ScrapeSourcePanel({
   const percent =
     panel.total > 0 ? Math.min(100, Math.round((panel.processed / panel.total) * 100)) : 0
   const msgParts = statusMessageParts(
-    panel.message || (panel.running ? 'Running...' : 'Idle'),
+    panel.message || (panel.running ? t('Running...') : t('Idle')),
     panel.current_url,
   )
 
   return (
     <section
       className={`panel scrape-source-panel${isFormSource ? ' scrape-source-panel-active' : ''}`}
-      aria-label={`${panel.label} scrape`}
+      aria-label={tf('{source} scrape', { source: panel.label })}
       data-source={panel.key}
     >
       <h3 className="scrape-source-panel-title">{panel.label}</h3>
@@ -266,9 +267,9 @@ export default function ScrapeSourcePanel({
           className="btn btn-danger"
           onClick={onStop}
           disabled={!anyRunning && errorItems.length === 0}
-          title={anyRunning ? `Stops the running ${runningLabel} job` : 'Nothing is running'}
+          title={anyRunning ? tf('Stops the running {job} job', { job: runningLabel ?? '' }) : t('Nothing is running')}
         >
-          Stop
+          {t('Stop')}
         </button>
         {onEnqueue ? (
           <button
@@ -276,9 +277,9 @@ export default function ScrapeSourcePanel({
             className="btn"
             onClick={onEnqueue}
             disabled={!canEnqueue}
-            title={enqueueTitle ?? 'Find post URLs and add them to Queue to scrape'}
+            title={enqueueTitle ?? t('Find post URLs and add them to Queue to scrape')}
           >
-            Find URLs
+            {t('Find URLs')}
           </button>
         ) : null}
         <button
@@ -294,22 +295,22 @@ export default function ScrapeSourcePanel({
           }
           title={
             panel.running
-              ? 'Stop the running job before clearing the queues'
-              : `Empty ${panel.label}: Queue to scrape, Skipped, Errors, and Cancelled`
+              ? t('Stop the running job before clearing the queues')
+              : tf('Empty {source}: Queue to scrape, Skipped, Errors, and Cancelled', { source: panel.label })
           }
         >
-          Clear queues
+          {t('Clear queues')}
         </button>
         <label
           className="scrape-never-auto-run"
-          title="Extension downloads wait in Queue to scrape until you press Run scrape. Turn this off to start downloading as soon as a link arrives."
+          title={t('Extension downloads wait in Queue to scrape until you press Run scrape. Turn this off to start downloading as soon as a link arrives.')}
         >
           <input
             type="checkbox"
             checked={neverAutoRun}
             onChange={(e) => onNeverAutoRunChange(e.target.checked)}
           />{' '}
-          Never auto-run scrape
+          {t('Never auto-run scrape')}
         </label>
       </div>
 
@@ -334,23 +335,23 @@ export default function ScrapeSourcePanel({
             ) : null}
             {msgParts.after}
             {panel.total > 0 && ` · ${panel.processed}/${panel.total}`}
-            {` · ${isLocal ? 'added' : 'downloaded'} ${panel.downloaded}`}
-            {` · skipped ${skippedItems.length}`}
-            {errorItems.length > 0 && ` · errors ${errorItems.length}`}
-            {panel.similar > 0 && ` · similar ${panel.similar}`}
-            {cancelledUrls.length > 0 && ` · cancelled ${cancelledUrls.length}`}
+            {` · ${isLocal ? t('added') : t('downloaded')} ${panel.downloaded}`}
+            {` · ${t('skipped')} ${skippedItems.length}`}
+            {errorItems.length > 0 && ` · ${t('errors')} ${errorItems.length}`}
+            {panel.similar > 0 && ` · ${t('similar')} ${panel.similar}`}
+            {cancelledUrls.length > 0 && ` · ${t('cancelled')} ${cancelledUrls.length}`}
           </div>
           {cancelledUrls.length > 0 && (
             <QueueSection
-              title="Cancelled"
+              title={t('Cancelled')}
               count={cancelledUrls.length}
               open={cancelledOpen}
               onToggle={() => setCancelledOpen((open) => !open)}
               clearDisabled={panel.running}
               clearTitle={
                 panel.running
-                  ? 'Stop the running job before clearing this list'
-                  : `Empty ${panel.label} Cancelled`
+                  ? t('Stop the running job before clearing this list')
+                  : tf('Empty {source} Cancelled', { source: panel.label })
               }
               onClear={() => onClearList('cancelled')}
             >
@@ -365,22 +366,22 @@ export default function ScrapeSourcePanel({
           )}
           {errorItems.length > 0 && (
             <QueueSection
-              title="Errors"
+              title={t('Errors')}
               count={errorItems.length}
               open={errorsOpen}
               onToggle={() => setErrorsOpen((open) => !open)}
               clearDisabled={panel.running}
               clearTitle={
                 panel.running
-                  ? 'Stop the running job before clearing this list'
-                  : `Empty ${panel.label} Errors`
+                  ? t('Stop the running job before clearing this list')
+                  : tf('Empty {source} Errors', { source: panel.label })
               }
               onClear={() => onClearList('errors')}
               retryDisabled={anyRunning}
               retryTitle={
                 anyRunning
-                  ? `Wait for the running ${runningLabel} job, or press Stop`
-                  : 'Try the error files again. Skipped, Queue to scrape, and Cancelled stay.'
+                  ? tf('Wait for the running {job} job, or press Stop', { job: runningLabel ?? '' })
+                  : t('Try the error files again. Skipped, Queue to scrape, and Cancelled stay.')
               }
               onRetry={() => onRetry('errors')}
             >
@@ -390,7 +391,7 @@ export default function ScrapeSourcePanel({
                     <UrlLine url={item.url} />
                     {item.detail ? (
                       <details className="scrape-skipped-error">
-                        <summary>Error</summary>
+                        <summary>{t('Error')}</summary>
                         <pre>{item.detail}</pre>
                       </details>
                     ) : null}
@@ -401,22 +402,22 @@ export default function ScrapeSourcePanel({
           )}
           {skippedItems.length > 0 && (
             <QueueSection
-              title="Skipped"
+              title={t('Skipped')}
               count={skippedItems.length}
               open={skippedOpen}
               onToggle={() => setSkippedOpen((open) => !open)}
               clearDisabled={panel.running}
               clearTitle={
                 panel.running
-                  ? 'Stop the running job before clearing this list'
-                  : `Empty ${panel.label} Skipped`
+                  ? t('Stop the running job before clearing this list')
+                  : tf('Empty {source} Skipped', { source: panel.label })
               }
               onClear={() => onClearList('skipped')}
               retryDisabled={anyRunning}
               retryTitle={
                 anyRunning
-                  ? `Wait for the running ${runningLabel} job, or press Stop`
-                  : 'Try the skipped files again. Errors, Queue to scrape, and Cancelled stay.'
+                  ? tf('Wait for the running {job} job, or press Stop', { job: runningLabel ?? '' })
+                  : t('Try the skipped files again. Errors, Queue to scrape, and Cancelled stay.')
               }
               onRetry={() => onRetry('skipped')}
             >
@@ -443,15 +444,15 @@ export default function ScrapeSourcePanel({
                       clearDisabled={panel.running}
                       clearTitle={
                         panel.running
-                          ? 'Stop the running job before clearing this list'
-                          : `Empty ${panel.label} Skipped — ${label}`
+                          ? t('Stop the running job before clearing this list')
+                          : tf('Empty {source} Skipped — {reason}', { source: panel.label, reason: label })
                       }
                       onClear={() => onClearList('skipped', reason)}
                       retryDisabled={anyRunning}
                       retryTitle={
                         anyRunning
-                          ? `Wait for the running ${runningLabel} job, or press Stop`
-                          : `Try only ${label.toLowerCase()} skips again. Other skip reasons stay.`
+                          ? tf('Wait for the running {job} job, or press Stop', { job: runningLabel ?? '' })
+                          : tf('Try only {reason} skips again. Other skip reasons stay.', { reason: label.toLowerCase() })
                       }
                       onRetry={() => onRetry('skipped', reason)}
                     >
@@ -474,7 +475,7 @@ export default function ScrapeSourcePanel({
                               item.reason !== 'unavailable' &&
                               item.reason !== 'interrupted' ? (
                               <details className="scrape-skipped-error">
-                                <summary>Detail</summary>
+                                <summary>{t('Detail')}</summary>
                                 <pre>{item.detail}</pre>
                               </details>
                             ) : null}
@@ -490,24 +491,24 @@ export default function ScrapeSourcePanel({
           )}
           {queueUrls.length > 0 && (
             <QueueSection
-              title="Queue to scrape"
+              title={t('Queue to scrape')}
               count={queueUrls.length}
               open={queueOpen}
               onToggle={() => setQueueOpen((open) => !open)}
               runDisabled={anyRunning || (panel.key !== 'unsupported' && !isFormSource)}
               runTitle={
                 anyRunning
-                  ? `Wait for the running ${runningLabel} job, or press Stop`
+                  ? tf('Wait for the running {job} job, or press Stop', { job: runningLabel ?? '' })
                   : panel.key !== 'unsupported' && !isFormSource
-                    ? `Choose ${panel.label} as the Source above to run the queue`
-                    : 'Download only the URLs in this queue (not a gallery listing)'
+                    ? tf('Choose {source} as the Source above to run the queue', { source: panel.label })
+                    : t('Download only the URLs in this queue (not a gallery listing)')
               }
               onRun={onRunQueue}
               clearDisabled={panel.running}
               clearTitle={
                 panel.running
-                  ? 'Stop the running job before clearing this list'
-                  : `Empty ${panel.label} Queue to scrape`
+                  ? t('Stop the running job before clearing this list')
+                  : tf('Empty {source} Queue to scrape', { source: panel.label })
               }
               onClear={() => onClearList('queue')}
             >
@@ -522,7 +523,7 @@ export default function ScrapeSourcePanel({
           )}
         </div>
       ) : (
-        <p className="settings-hint scrape-source-panel-idle">Nothing run for {panel.label} yet.</p>
+        <p className="settings-hint scrape-source-panel-idle">{tf('Nothing run for {source} yet.', { source: panel.label })}</p>
       )}
     </section>
   )

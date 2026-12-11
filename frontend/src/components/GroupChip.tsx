@@ -1,5 +1,6 @@
 import type { TagGroup } from '../types'
 import { useClickOrSelectText } from '../hooks/useClickOrSelectText'
+import { translateGroupLabel } from '../i18n'
 
 interface Props {
   group: TagGroup
@@ -50,7 +51,7 @@ export default function GroupChip({
           : undefined
       }
     >
-      {group.label}
+      {translateGroupLabel(group.label)}
       {onRemove && (
         <button
           type="button"

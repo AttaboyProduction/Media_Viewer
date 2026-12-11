@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 import type { KeyboardEventHandler } from 'react'
 import type { SearchMatchMode } from '../utils/tagSort'
 
@@ -41,7 +42,7 @@ export default function SearchBar({
           type="button"
           className={`search-match-btn${mode === 'contains' ? ' active' : ''}`}
           onClick={() => onModeChange('contains')}
-          title="Match any part of the name"
+          title={t('Match any part of the name')}
         >
           Contains
         </button>
@@ -49,7 +50,7 @@ export default function SearchBar({
           type="button"
           className={`search-match-btn${mode === 'exact' ? ' active' : ''}`}
           onClick={() => onModeChange('exact')}
-          title="Match the whole name only"
+          title={t('Match the whole name only')}
         >
           Exact
         </button>

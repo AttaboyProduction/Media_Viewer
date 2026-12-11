@@ -15,6 +15,7 @@ import { useConfirm } from '../context/ConfirmContext'
 import { useSaveFeedback, withSavedFeedback } from '../context/SaveFeedbackContext'
 import type { TagGroup } from '../types'
 import { DEFAULT_APP_SETTINGS, type AppSettings } from '../types/appSettings'
+import { t, tf, translateGroupLabel } from '../i18n'
 import { applySparseMoveSortOrder, dropPlacementFromPointer, reorderIdsWithPlacement, setRowDragImage, sortOrderForDrop, type DropPlacement } from '../utils/rowReorder'
 
 export default function TagGroupsPage() {
@@ -111,7 +112,7 @@ export default function TagGroupsPage() {
       const orderText = newGroupOrder.trim()
       const sortOrder = orderText === '' ? undefined : Number(orderText)
       if (sortOrder !== undefined && !Number.isFinite(sortOrder)) {
-        throw new Error('Order must be a number')
+        throw new Error(t('Order must be a number'))
       }
       return createTagGroup({
         key: newGroupKey,
@@ -159,18 +160,18 @@ export default function TagGroupsPage() {
     <div className="page">
       <div className="page-header">
         <Link to="/tags" className="btn btn-small">
-          ← Back to tags
+          {t('← Back to tags')}
         </Link>
-        <h2 className="page-title">Tag groups</h2>
+        <h2 className="page-title">{t('Tag groups')}</h2>
         <div className="page-header-actions">
           <Link to="/tags/groups/settings" className="btn">
-            Group settings
+            {t('Group settings')}
           </Link>
         </div>
       </div>
 
       <div className="panel">
-        <h2>Add tag group</h2>
+        <h2>{t('Add tag group')}</h2>
         <form
           className="form-grid"
           onSubmit={(e) => {
@@ -178,21 +179,21 @@ export default function TagGroupsPage() {
             submitGroup()
           }}
         >
-          <FormField label="Key">
+          <FormField label={t('Key')}>
             <input
               value={newGroupKey}
               onChange={(e) => setNewGroupKey(e.target.value)}
-              placeholder="e.g. group_key"
+              placeholder={t('e.g. group_key')}
             />
           </FormField>
-          <FormField label="Label">
+          <FormField label={t('Label')}>
             <input
               value={newGroupLabel}
               onChange={(e) => setNewGroupLabel(e.target.value)}
-              placeholder="e.g. display_name"
+              placeholder={t('e.g. display_name')}
             />
           </FormField>
-          <FormField label="Color">
+          <FormField label={t('Color')}>
             <input
               type="color"
               value={newGroupColor}
@@ -202,23 +203,23 @@ export default function TagGroupsPage() {
               }}
             />
           </FormField>
-          <FormField label="Order">
+          <FormField label={t('Order')}>
             <input
               type="number"
               value={newGroupOrder}
               onChange={(e) => setNewGroupOrder(e.target.value)}
-              placeholder="Optional"
+              placeholder={t('Optional')}
             />
           </FormField>
-          <FormField label="Auto order (if empty)">
+          <FormField label={t('Auto order (if empty)')}>
             <select
               value={autoOrderMode}
               onChange={(e) =>
                 void saveAutoOrderMode(e.target.value as AppSettings['tags_auto_order_mode'])
               }
             >
-              <option value="by_name">Insert by name</option>
-              <option value="end">Add at end</option>
+              <option value="by_name">{t('Insert by name')}</option>
+              <option value="end">{t('Add at end')}</option>
             </select>
           </FormField>
           <div className="form-actions">
@@ -227,7 +228,7 @@ export default function TagGroupsPage() {
               className="btn btn-primary"
               disabled={!newGroupKey.trim() || createGroupMutation.isPending}
             >
-              Add group
+              {t('Add group')}
             </button>
           </div>
         </form>
@@ -235,24 +236,24 @@ export default function TagGroupsPage() {
           <div className="error">
             {createGroupMutation.error instanceof Error
               ? createGroupMutation.error.message
-              : 'Failed to create group'}
+              : t('Failed to create group')}
           </div>
         )}
       </div>
 
       <div className="panel">
-        <h2>All tag groups</h2>
+        <h2>{t('All tag groups')}</h2>
         <div className="table-wrap">
           <table>
             <thead>
               <tr>
-                <th className="drag-col" aria-label="Reorder" />
-                <th>Order</th>
-                <th>Key</th>
-                <th>Label</th>
-                <th>Color</th>
-                <th>Preview</th>
-                <th>Default</th>
+                <th className="drag-col" aria-label={t('Reorder')} />
+                <th>{t('Order')}</th>
+                <th>{t('Key')}</th>
+                <th>{t('Label')}</th>
+                <th>{t('Color')}</th>
+                <th>{t('Preview')}</th>
+                <th>{t('Default')}</th>
                 <th></th>
               </tr>
             </thead>
@@ -302,7 +303,7 @@ export default function TagGroupsPage() {
                     <span
                       className="drag-handle"
                       draggable
-                      title="Drag to reorder"
+                      title={t('Drag to reorder')}
                       onDragStart={(e) => {
                         dropHandledRef.current = false
                         dragFromIdRef.current = group.id
@@ -340,7 +341,8 @@ export default function TagGroupsPage() {
                   <td>{group.key}</td>
                   <td>
                     <input
-                      defaultValue={group.label}
+                      key={`g-label-${group.id}-${group.label}`}
+                      defaultValue={translateGroupLabel(group.label)}
                       onBlur={(e) =>
                         saveAndInvalidate(() => patchTagGroup(group.id, { label: e.target.value }))
                       }
@@ -370,7 +372,7 @@ export default function TagGroupsPage() {
                           saveAndInvalidate(() => patchTagGroup(group.id, { is_default: true }))
                         }
                       />
-                      {group.is_default ? 'Yes' : ''}
+                      {group.is_default ? t('Yes') : ''}
                     </label>
                   </td>
                   <td>
@@ -381,15 +383,15 @@ export default function TagGroupsPage() {
                         disabled={deleteGroupMutation.isPending}
                         onClick={async () => {
                           const ok = await confirm({
-                            title: 'Delete tag group',
-                            message: `Delete group "${group.label}"? Tags stay, but this group is removed from them. Ungrouped tags move to Unknown.`,
-                            confirmLabel: 'Delete',
+                            title: t('Delete tag group'),
+                            message: tf('Delete group "{name}"? Tags stay, but this group is removed from them. Ungrouped tags move to Unknown.', { name: group.label }),
+                            confirmLabel: t('Delete'),
                             danger: true,
                           })
                           if (ok) deleteGroupMutation.mutate(group.id)
                         }}
                       >
-                        Delete
+                        {t('Delete')}
                       </button>
                     )}
                   </td>
@@ -402,7 +404,7 @@ export default function TagGroupsPage() {
           <div className="error">
             {deleteGroupMutation.error instanceof Error
               ? deleteGroupMutation.error.message
-              : 'Failed to delete group'}
+              : t('Failed to delete group')}
           </div>
         )}
       </div>

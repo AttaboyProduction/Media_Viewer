@@ -8,6 +8,7 @@ import {
   type ReactNode,
 } from 'react'
 import { registerEscapeHandler } from '../utils/escapeStack'
+import { t } from '../i18n'
 
 export interface ConfirmOptions {
   title?: string
@@ -55,8 +56,8 @@ export function ConfirmProvider({ children }: { children: ReactNode }) {
   }, [pending])
 
   const options = pending?.options
-  const confirmLabel = options?.confirmLabel ?? (options?.danger ? 'Delete' : 'Confirm')
-  const cancelLabel = options?.cancelLabel ?? 'Cancel'
+  const confirmLabel = options?.confirmLabel ?? (options?.danger ? t('Delete') : t('Confirm'))
+  const cancelLabel = options?.cancelLabel ?? t('Cancel')
 
   return (
     <ConfirmContext.Provider value={{ confirm }}>

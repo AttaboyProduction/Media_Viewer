@@ -18,6 +18,7 @@ import {
 import { SearchableTagMultiSelect, SearchableTagSingleSelect } from '../components/TagChipSelect'
 import { useConfirm } from '../context/ConfirmContext'
 import { useSaveFeedback } from '../context/SaveFeedbackContext'
+import { t, tf } from '../i18n'
 
 type SettingsKind = 'tags' | 'groups'
 
@@ -91,7 +92,7 @@ export default function TagSettingsPage() {
   const mergePending = isGroups ? mergeGroupsMutation.isPending : mergeTagsMutation.isPending
   const mergeError = isGroups ? mergeGroupsMutation.error : mergeTagsMutation.error
   const backTo = isGroups ? '/tags/groups' : '/tags'
-  const backLabel = isGroups ? '← Back to tag groups' : '← Back to tags'
+  const backLabel = isGroups ? t('← Back to tag groups') : t('← Back to tags')
 
   return (
     <div className="page">
@@ -99,32 +100,31 @@ export default function TagSettingsPage() {
         <Link to={backTo} className="btn btn-small">
           {backLabel}
         </Link>
-        <h2 className="page-title">{isGroups ? 'Tag group settings' : 'Tag settings'}</h2>
+        <h2 className="page-title">{isGroups ? t('Tag group settings') : t('Tag settings')}</h2>
       </div>
 
       {isGroups ? (
         <div className="panel">
-          <h2>Merge tag groups</h2>
+          <h2>{t('Merge tag groups')}</h2>
           <p className="settings-hint">
-            Select one or more groups to remove, then pick the group their tags should move into.
-            Source groups are deleted after merge. The Unknown group cannot be merged away.
+            {t('Select one or more groups to remove, then pick the group their tags should move into. Source groups are deleted after merge. The Unknown group cannot be merged away.')}
           </p>
-          <FormField label="Groups to merge (will be removed)">
+          <FormField label={t('Groups to merge (will be removed)')}>
             <SearchableGroupMultiSelect
               groups={groups.filter((g) => g.key !== 'unknown')}
               selectedIds={mergeSelected}
               onChange={setMergeSelected}
               excludeIds={mergeTargetExclude}
-              searchPlaceholder="Search groups to merge..."
+              searchPlaceholder={t('Search groups to merge...')}
             />
           </FormField>
-          <FormField label="Merge into (kept)">
+          <FormField label={t('Merge into (kept)')}>
             <SearchableGroupSingleSelect
               groups={groups}
               selectedId={mergeTargetId}
               onChange={setMergeTargetId}
               excludeIds={mergeSelected}
-              searchPlaceholder="Search target group..."
+              searchPlaceholder={t('Search target group...')}
             />
           </FormField>
           <div className="form-actions">
@@ -134,39 +134,38 @@ export default function TagSettingsPage() {
               disabled={mergeSelected.length < 1 || !mergeTargetId || mergePending}
               onClick={() => mergeGroupsMutation.mutate()}
             >
-              Merge {mergeSelected.length} group{mergeSelected.length === 1 ? '' : 's'} into target
+              {tf('Merge {count} groups into target', { count: mergeSelected.length })}
             </button>
           </div>
           {mergeGroupsMutation.isError && (
             <div className="error">
-              {mergeError instanceof Error ? mergeError.message : 'Merge failed'}
+              {mergeError instanceof Error ? mergeError.message : t('Merge failed')}
             </div>
           )}
         </div>
       ) : (
         <>
           <div className="panel">
-            <h2>Merge tags</h2>
+            <h2>{t('Merge tags')}</h2>
             <p className="settings-hint">
-              Select one or more tags to remove, then pick the tag they should become on all media.
-              Source tags are deleted after merge; every media item will use the target tag instead.
+              {t('Select one or more tags to remove, then pick the tag they should become on all media. Source tags are deleted after merge; every media item will use the target tag instead.')}
             </p>
-            <FormField label="Tags to merge (will be removed)">
+            <FormField label={t('Tags to merge (will be removed)')}>
               <SearchableTagMultiSelect
                 tags={tags}
                 selectedIds={mergeSelected}
                 onChange={setMergeSelected}
                 excludeIds={mergeTargetExclude}
-                searchPlaceholder="Search tags to merge..."
+                searchPlaceholder={t('Search tags to merge...')}
               />
             </FormField>
-            <FormField label="Merge into (kept on media)">
+            <FormField label={t('Merge into (kept on media)')}>
               <SearchableTagSingleSelect
                 tags={tags}
                 selectedId={mergeTargetId}
                 onChange={setMergeTargetId}
                 excludeIds={mergeSelected}
-                searchPlaceholder="Search target tag..."
+                searchPlaceholder={t('Search target tag...')}
               />
             </FormField>
             <div className="form-actions">
@@ -176,22 +175,20 @@ export default function TagSettingsPage() {
                 disabled={mergeSelected.length < 1 || !mergeTargetId || mergePending}
                 onClick={() => mergeTagsMutation.mutate()}
               >
-                Merge {mergeSelected.length} tag{mergeSelected.length === 1 ? '' : 's'} into target
+                {tf('Merge {count} tags into target', { count: mergeSelected.length })}
               </button>
             </div>
             {mergeTagsMutation.isError && (
               <div className="error">
-                {mergeError instanceof Error ? mergeError.message : 'Merge failed'}
+                {mergeError instanceof Error ? mergeError.message : t('Merge failed')}
               </div>
             )}
           </div>
 
           <div className="panel">
-            <h2>Tag aliases</h2>
+            <h2>{t('Tag aliases')}</h2>
             <p className="settings-hint">
-              Link similar tags without merging them on media. Pick two or more tags — the first
-              one is the main tag, the rest become its alternate names (shown in lists when Display
-              tag aliases is on in Settings).
+              {t('Link similar tags without merging them on media. Pick two or more tags — the first one is the main tag, the rest become its alternate names (shown in lists when Display tag aliases is on in Settings).')}
             </p>
             <AliasLinkForm tags={tags} />
           </div>
@@ -199,11 +196,11 @@ export default function TagSettingsPage() {
       )}
 
       <div className="panel">
-        <h2>Reset order by name</h2>
+        <h2>{t('Reset order by name')}</h2>
         <p className="settings-hint">
           {isGroups
-            ? 'Reassign group order alphabetically by label. Unknown stays last.'
-            : 'Reassign every tag’s order alphabetically by name within its group.'}
+            ? t('Reassign group order alphabetically by label. Unknown stays last.')
+            : t('Reassign every tag’s order alphabetically by name within its group.')}
         </p>
         <div className="form-actions">
           <button
@@ -212,16 +209,16 @@ export default function TagSettingsPage() {
             disabled={reindexMutation.isPending}
             onClick={async () => {
               const ok = await confirm({
-                title: isGroups ? 'Reset group order by name' : 'Reset tag order by name',
+                title: isGroups ? t('Reset group order by name') : t('Reset tag order by name'),
                 message: isGroups
-                  ? 'Reassign tag group order alphabetically by label? Unknown stays last.'
-                  : 'Reassign every tag’s order alphabetically by name within its group?',
-                confirmLabel: 'Reset order',
+                  ? t('Reassign tag group order alphabetically by label? Unknown stays last.')
+                  : t('Reassign every tag’s order alphabetically by name within its group?'),
+                confirmLabel: t('Reset order'),
               })
               if (ok) reindexMutation.mutate()
             }}
           >
-            Reset order by name
+            {t('Reset order by name')}
           </button>
         </div>
       </div>

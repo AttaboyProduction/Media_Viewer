@@ -1,5 +1,6 @@
 import { useMemo, type ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
+import { t } from '../i18n'
 import { fetchAppSettings } from '../api/client'
 import type { Tag } from '../types'
 import { DEFAULT_APP_SETTINGS } from '../types/appSettings'
@@ -147,8 +148,8 @@ export function SearchableTagMultiSelect({
               expandedMaxHeight={expandedMaxHeight}
               emptyMessage={
                 panel.length > 0 && list.length === 0 && !filtersActive
-                  ? 'All matching tags are selected'
-                  : emptyLabel
+                  ? t('All matching tags are selected')
+                  : t(emptyLabel)
               }
             />
           )
@@ -244,8 +245,8 @@ export function SearchableTagSingleSelect({
               onChange={onChange}
               emptyMessage={
                 panel.length > 0 && list.length === 0 && !filtersActive
-                  ? 'All matching tags are selected'
-                  : emptyLabel
+                  ? t('All matching tags are selected')
+                  : t(emptyLabel)
               }
             />
           )

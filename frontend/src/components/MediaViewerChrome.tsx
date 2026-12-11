@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { useConfirm } from '../context/ConfirmContext'
+import { t, tf } from '../i18n'
 import type { MediaItem } from '../types'
 import { registerEscapeHandler } from '../utils/escapeStack'
 import {
@@ -74,7 +75,9 @@ export default function MediaViewerChrome({
 
   const stamp = formatViewerStamp(media.scraped_at)
   const title =
-    total > 0 && index >= 0 ? `File ${index + 1} of ${total}` : `File #${media.source_post_id}`
+    total > 0 && index >= 0
+      ? tf('File {index} of {total}', { index: index + 1, total })
+      : tf('File #{id}', { id: media.source_post_id })
   const subtitle = stamp
 
   const showStatus = (message: string, ms = 1800) => {
@@ -90,7 +93,7 @@ export default function MediaViewerChrome({
       if (okMessage) showStatus(okMessage)
       setMenuOpen(false)
     } catch (err) {
-      showStatus(err instanceof Error ? err.message : 'Action failed', 2800)
+      showStatus(err instanceof Error ? err.message : t('Action failed'), 2800)
     } finally {
       setBusy(false)
     }
@@ -113,8 +116,8 @@ export default function MediaViewerChrome({
         <button
           type="button"
           className="modal-viewer-action-btn"
-          title="Rotate counterclockwise"
-          aria-label="Rotate counterclockwise"
+          title={t('Rotate counterclockwise')}
+          aria-label={t('Rotate counterclockwise')}
           disabled={busy}
           onClick={onRotate}
         >
@@ -129,8 +132,8 @@ export default function MediaViewerChrome({
           <button
             type="button"
             className="modal-viewer-action-btn"
-            title="More"
-            aria-label="More"
+            title={t('More')}
+            aria-label={t('More')}
             aria-expanded={menuOpen}
             disabled={busy}
             onMouseEnter={prefetchShare}
@@ -159,7 +162,7 @@ export default function MediaViewerChrome({
                     d="M5 20h14v-2H5v2zm7-18v12.17l3.59-3.58L17 12l-5 5-5-5 1.41-1.41L11 14.17V2h1z"
                   />
                 </svg>
-                Download
+                {t('Download')}
               </button>
               <button
                 type="button"
@@ -171,12 +174,12 @@ export default function MediaViewerChrome({
                 onClick={() =>
                   void run(async () => {
                     if (media.file_size != null && media.file_size > WEB_SHARE_MAX_BYTES) {
-                      const sizeLabel = formatFileSize(media.file_size) || 'over 50 MB'
+                      const sizeLabel = formatFileSize(media.file_size) || t('over 50 MB')
                       const ok = await confirm({
-                        title: 'File too large to share',
-                        message: `Windows cannot share a file larger than about 50 MB through the share sheet (this file is ${sizeLabel}). Download it instead?`,
-                        confirmLabel: 'Download',
-                        cancelLabel: 'Cancel',
+                        title: t('File too large to share'),
+                        message: tf('Windows cannot share a file larger than about 50 MB through the share sheet (this file is {size}). Download it instead?', { size: sizeLabel }),
+                        confirmLabel: t('Download'),
+                        cancelLabel: t('Cancel'),
                       })
                       if (!ok) return
                       await downloadMediaFile(media.media_url, filename)
@@ -201,7 +204,7 @@ export default function MediaViewerChrome({
                     d="M18 16.08c-.76 0-1.44.3-1.96.77L8.91 12.7c.05-.23.09-.46.09-.7s-.04-.47-.09-.7l7.05-4.11c.54.5 1.25.81 2.04.81 1.66 0 3-1.34 3-3s-1.34-3-3-3-3 1.34-3 3c0 .24.04.47.09.7L8.04 9.81C7.5 9.31 6.79 9 6 9c-1.66 0-3 1.34-3 3s1.34 3 3 3c.79 0 1.5-.31 2.04-.81l7.12 4.16c-.05.21-.08.43-.08.65 0 1.61 1.31 2.92 2.92 2.92s2.92-1.31 2.92-2.92-1.31-2.92-2.92-2.92z"
                   />
                 </svg>
-                Share
+                {t('Share')}
               </button>
               <button
                 type="button"
@@ -211,7 +214,7 @@ export default function MediaViewerChrome({
                 onClick={() =>
                   void run(async () => {
                     const kind = await copyMediaToClipboard(media.media_url, media.media_type)
-                    showStatus(kind === 'file' ? 'Copied file' : 'Copied image')
+                    showStatus(kind === 'file' ? t('Copied file') : t('Copied image'))
                   })
                 }
               >
@@ -221,7 +224,7 @@ export default function MediaViewerChrome({
                     d="M16 1H4c-1.1 0-2 .9-2 2v14h2V3h12V1zm3 4H8c-1.1 0-2 .9-2 2v14c0 1.1.9 2 2 2h11c1.1 0 2-.9 2-2V7c0-1.1-.9-2-2-2zm0 16H8V7h11v14z"
                   />
                 </svg>
-                Copy
+                {t('Copy')}
               </button>
             </div>
           ) : null}

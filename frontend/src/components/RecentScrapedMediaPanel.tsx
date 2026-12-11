@@ -1,3 +1,4 @@
+import { t, tf } from '../i18n'
 import { useCallback, useEffect, useMemo, useState, type MouseEvent as ReactMouseEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
@@ -103,7 +104,7 @@ function RecentCard({
           {item.is_discarded ? (
             <>
               {' · '}
-              <span className="media-card-discarded">discarded</span>
+              <span className="media-card-discarded">{t('discarded')}</span>
             </>
           ) : null}
         </span>
@@ -112,8 +113,8 @@ function RecentCard({
             type="button"
             className="btn btn-small btn-danger recent-scrape-delete"
             disabled={deleting}
-            title="Delete"
-            aria-label="Delete"
+            title={t('Delete')}
+            aria-label={t('Delete')}
             onClick={(e) => {
               e.stopPropagation()
               onDelete()
@@ -422,9 +423,9 @@ export default function RecentScrapedMediaPanel() {
 
   const handleDelete = async (item: MediaItem) => {
     const ok = await confirm({
-      title: 'Delete media?',
-      message: `Permanently delete #${item.source_post_id}? This cannot be undone.`,
-      confirmLabel: 'Delete',
+      title: t('Delete media?'),
+      message: tf('Permanently delete #{id}? This cannot be undone.', { id: item.source_post_id }),
+      confirmLabel: t('Delete'),
       danger: true,
     })
     if (ok) deleteMutation.mutate(item.id)
@@ -432,9 +433,9 @@ export default function RecentScrapedMediaPanel() {
 
   const handleClear = async () => {
     const ok = await confirm({
-      title: 'Clear session list?',
-      message: 'Remove all items from this session list? Files stay in the library.',
-      confirmLabel: 'Clear list',
+      title: t('Clear session list?'),
+      message: t('Remove all items from this session list? Files stay in the library.'),
+      confirmLabel: t('Clear list'),
     })
     if (ok) clearMutation.mutate()
   }
@@ -444,7 +445,7 @@ export default function RecentScrapedMediaPanel() {
   return (
     <div className="panel">
       <div className="panel-header-row">
-        <h2>Downloaded</h2>
+        <h2>{t('Downloaded')}</h2>
         <div className="panel-header-actions">
           <label className="recent-scrape-scope">
             <input
@@ -453,7 +454,7 @@ export default function RecentScrapedMediaPanel() {
               disabled={scopeMutation.isPending}
               onChange={(e) => scopeMutation.mutate(e.target.checked)}
             />
-            Show all downloads
+            {t('Show all downloads')}
           </label>
           {!showAll && recentCount > 0 && (
             <button
@@ -469,13 +470,13 @@ export default function RecentScrapedMediaPanel() {
       </div>
       {!showAll && (
         <p className="hint">
-          Downloads from this app session (survives multiple scrapes until restart or clear).
+          {t('Downloads from this app session (survives multiple scrapes until restart or clear).')}
         </p>
       )}
-      {emptySession && <div className="empty">Nothing downloaded yet this session.</div>}
-      {emptyAll && <div className="empty">No downloaded media in the library yet.</div>}
-      {isLoading && hasContent && !data && <div className="empty">Loading...</div>}
-      {error && <div className="error">Failed to load downloads</div>}
+      {emptySession && <div className="empty">{t('Nothing downloaded yet this session.')}</div>}
+      {emptyAll && <div className="empty">{t('No downloaded media in the library yet.')}</div>}
+      {isLoading && hasContent && !data && <div className="empty">{t('Loading...')}</div>}
+      {error && <div className="error">{t('Failed to load downloads')}</div>}
 
       <MediaCollectionView
         items={items}
@@ -505,10 +506,10 @@ export default function RecentScrapedMediaPanel() {
                 disabled={clearMutation.isPending || bulkBusy || items.length === 0}
                 onClick={toggleSelectMode}
               >
-                {selectMode ? 'Clear selection' : 'Select'}
+                {selectMode ? t('Clear selection') : t('Select')}
               </button>
               {selectMode && (
-                <span className="viewer-selected-count">{selectedIds.length} selected</span>
+                  <span className="viewer-selected-count">{tf('{count} selected', { count: selectedIds.length })}</span>
               )}
             </>
           ),

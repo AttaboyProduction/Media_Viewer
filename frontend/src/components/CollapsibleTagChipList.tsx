@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { t } from '../i18n'
 import type { MediaTag } from '../types'
 import { registerEscapeHandler } from '../utils/escapeStack'
 import { COLLAPSED_CHIP_RENDER_LIMIT, TWO_LINE_MAX_HEIGHT } from '../utils/tagSort'
@@ -59,7 +60,7 @@ export default function CollapsibleTagChipList({
   }, [expanded])
 
   if (tags.length === 0 && selectedPanelTags.length === 0) {
-    return <div className="tag-picker-empty">{emptyMessage}</div>
+    return <div className="tag-picker-empty">{t(emptyMessage)}</div>
   }
 
   return (

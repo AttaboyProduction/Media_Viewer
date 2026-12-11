@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 import { useMemo, useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { fetchAppSettings } from '../api/client'
@@ -90,7 +91,7 @@ export function SearchableGroupMultiSelect({
       />
       {list.length === 0 ? (
         <p className="tag-picker-empty">
-          {panel.length > 0 && !search.trim() ? 'All matching groups are selected' : emptyLabel}
+          {panel.length > 0 && !search.trim() ? t('All matching groups are selected') : t(emptyLabel)}
         </p>
       ) : (
         <div className="group-chip-select-grid">
@@ -185,7 +186,7 @@ export function SearchableGroupSingleSelect({
       />
       {list.length === 0 ? (
         <p className="tag-picker-empty">
-          {panel.length > 0 && !search.trim() ? 'All matching groups are selected' : emptyLabel}
+          {panel.length > 0 && !search.trim() ? t('All matching groups are selected') : t(emptyLabel)}
         </p>
       ) : (
         <div className="group-chip-select-grid">

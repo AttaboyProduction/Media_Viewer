@@ -14,6 +14,7 @@ import TagDisplayChip from '../components/TagDisplayChip'
 import { useSaveFeedback, withSavedFeedback } from '../context/SaveFeedbackContext'
 import type { Tag } from '../types'
 import { DEFAULT_APP_SETTINGS, type AppSettings } from '../types/appSettings'
+import { t, tf } from '../i18n'
 
 export default function TagAddPage() {
   const queryClient = useQueryClient()
@@ -48,7 +49,7 @@ export default function TagAddPage() {
       const orderText = newTagOrder.trim()
       const sortOrder = orderText === '' ? undefined : Number(orderText)
       if (sortOrder !== undefined && !Number.isFinite(sortOrder)) {
-        throw new Error('Order must be a number')
+        throw new Error(t('Order must be a number'))
       }
       return createTag(
         newTagName,
@@ -84,13 +85,13 @@ export default function TagAddPage() {
     <div className="page">
       <div className="page-header">
         <Link to="/tags" className="btn btn-small">
-          ← Back to tags
+          {t('← Back to tags')}
         </Link>
-        <h2 className="page-title">Add tags</h2>
+        <h2 className="page-title">{t('Add tags')}</h2>
       </div>
 
       <div className="panel">
-        <h2>Add tag</h2>
+        <h2>{t('Add tag')}</h2>
         <form
           className="add-tag-form"
           onSubmit={(e) => {
@@ -99,34 +100,34 @@ export default function TagAddPage() {
           }}
         >
           <div className="add-tag-name-order-row">
-            <FormField label="Tag name" className="add-tag-name-field">
+            <FormField label={t('Tag name')} className="add-tag-name-field">
               <input
                 value={newTagName}
                 onChange={(e) => setNewTagName(e.target.value)}
-                placeholder="e.g. tag_name"
+                placeholder={t('e.g. tag_name')}
               />
             </FormField>
-            <FormField label="Order" className="add-tag-order-field">
+            <FormField label={t('Order')} className="add-tag-order-field">
               <input
                 type="number"
                 value={newTagOrder}
                 onChange={(e) => setNewTagOrder(e.target.value)}
-                placeholder="Optional"
+                placeholder={t('Optional')}
               />
             </FormField>
           </div>
-          <FormField label="Auto order (if Order empty)">
+          <FormField label={t('Auto order (if Order empty)')}>
             <select
               value={autoOrderMode}
               onChange={(e) =>
                 void saveAutoOrderMode(e.target.value as AppSettings['tags_auto_order_mode'])
               }
             >
-              <option value="by_name">Insert by name</option>
-              <option value="end">Add at end</option>
+              <option value="by_name">{t('Insert by name')}</option>
+              <option value="end">{t('Add at end')}</option>
             </select>
           </FormField>
-          <FormField label="Primary group" className="add-tag-groups-field">
+          <FormField label={t('Primary group')} className="add-tag-groups-field">
             <div className="group-chip-select-grid group-chip-select-stretch">
               <button
                 type="button"
@@ -134,17 +135,17 @@ export default function TagAddPage() {
                 onClick={() => setNewTagGroupId('')}
                 title={
                   defaultTagGroup
-                    ? `Use default group: ${defaultTagGroup.label}`
-                    : 'Use default tag group'
+                    ? tf('Use default group: {label}', { label: defaultTagGroup.label })
+                    : t('Use default tag group')
                 }
               >
                 {defaultTagGroup ? (
                   <>
-                    <span className="add-tag-default-label">Default</span>
+                    <span className="add-tag-default-label">{t('Default')}</span>
                     <GroupChip group={defaultTagGroup} small />
                   </>
                 ) : (
-                  'Default'
+                  t('Default')
                 )}
               </button>
               {groups
@@ -167,7 +168,7 @@ export default function TagAddPage() {
               className="btn btn-primary"
               disabled={!newTagName.trim() || createTagMutation.isPending}
             >
-              Add tag
+              {t('Add tag')}
             </button>
           </div>
         </form>
@@ -175,15 +176,15 @@ export default function TagAddPage() {
           <div className="error">
             {createTagMutation.error instanceof Error
               ? createTagMutation.error.message
-              : 'Failed to create tag'}
+              : t('Failed to create tag')}
           </div>
         )}
       </div>
 
       <div className="panel">
-        <h2>Added this session</h2>
+        <h2>{t('Added this session')}</h2>
         {sessionTags.length === 0 ? (
-          <p className="tag-picker-empty">Tags you add here will appear in this list.</p>
+          <p className="tag-picker-empty">{t('Tags you add here will appear in this list.')}</p>
         ) : (
           <div className="tag-row">
             {sessionTags.map((tag) => (
@@ -203,7 +204,7 @@ export default function TagAddPage() {
           <div className="error">
             {deleteSessionTagMutation.error instanceof Error
               ? deleteSessionTagMutation.error.message
-              : 'Failed to delete tag'}
+              : t('Failed to delete tag')}
           </div>
         )}
       </div>

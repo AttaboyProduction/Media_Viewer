@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 import { useQuery } from '@tanstack/react-query'
 import { useEffect, useMemo } from 'react'
 
@@ -157,8 +158,8 @@ export default function HiddenTagsPicker({ tagValue, groupValue, onChange }: Pro
             selectedIds={selectedGroups.map((g) => g.id)}
             onChange={updateGroupIds}
             showSelectedPanel={false}
-            searchPlaceholder="Search groups to hide..."
-            emptyLabel="No groups"
+            searchPlaceholder={t('Search groups to hide...')}
+            emptyLabel={t('No groups')}
           />
         </div>
 
@@ -170,11 +171,11 @@ export default function HiddenTagsPicker({ tagValue, groupValue, onChange }: Pro
             onChange={updateTagIds}
             showSelectedPanel={false}
             showChipList={false}
-            searchPlaceholder="Search tags to hide..."
+            searchPlaceholder={t('Search tags to hide...')}
             emptyLabel={
               pickableTags.length === 0 && selectedGroupKeys.length > 0
                 ? 'All tags are covered by selected groups'
-                : 'No matching tags'
+                : t('No matching tags')
             }
           />
         </div>

@@ -3,6 +3,7 @@ import { createRoot } from 'react-dom/client'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { BrowserRouter } from 'react-router-dom'
 import App from './App'
+import { setLocale } from './i18n'
 import { initThemeFromStorage } from './utils/theme'
 import { readCachedAppSettings } from './utils/appSettingsCache'
 import './index.css'
@@ -17,6 +18,7 @@ if (cachedSettings) {
   queryClient.setQueryData(['app-settings'], cachedSettings)
   queryClient.invalidateQueries({ queryKey: ['app-settings'] })
 }
+setLocale(cachedSettings?.language)
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

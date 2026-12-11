@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 import { useState, type MouseEvent } from 'react'
 
 interface Props {
@@ -71,7 +72,7 @@ export default function StarRating({ value, onChange, avg, count }: Props) {
         className="star-rating"
         onMouseLeave={() => setHover(null)}
         role="group"
-        aria-label="Rating"
+        aria-label={t('Rating')}
       >
         {[1, 2, 3, 4, 5].map((star) => (
           <button

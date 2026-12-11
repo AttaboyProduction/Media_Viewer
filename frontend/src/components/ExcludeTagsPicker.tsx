@@ -1,3 +1,4 @@
+import { t, tf } from '../i18n'
 import { useQuery } from '@tanstack/react-query'
 import { useMemo } from 'react'
 
@@ -72,8 +73,8 @@ export default function ExcludeTagsPicker({
         tags={allTags}
         selectedIds={selectedIds}
         onChange={updateIds}
-        searchPlaceholder="Search tags to exclude..."
-        emptyLabel="No matching tags"
+        searchPlaceholder={t('Search tags to exclude...')}
+        emptyLabel={t('No matching tags')}
         chipsOnlyWhileSearching={chipsOnlyWhileSearching}
         showSelectedPanel={!searchToolbarOnly}
         showChipList={!searchToolbarOnly}
@@ -86,12 +87,12 @@ export default function ExcludeTagsPicker({
             title={
               hiddenNotYetSelected.length === 0
                 ? hiddenTagNames.length === 0
-                  ? 'No hidden tags configured in Settings'
-                  : 'All hidden tags already selected'
-                : `Add ${hiddenNotYetSelected.length} hidden tag(s) to exclude`
+                  ? t('No hidden tags configured in Settings')
+                  : t('All hidden tags already selected')
+                : tf('Add {count} hidden tag(s) to exclude', { count: hiddenNotYetSelected.length })
             }
           >
-            Add hidden tags
+            {t('Add hidden tags')}
           </button>
         }
       />

@@ -1,4 +1,5 @@
 /** Download / copy helpers for the media detail chrome. */
+import { t, tf } from '../i18n'
 
 export function suggestedMediaFilename(
   media: { source_post_id: string; media_type: string; media_url: string },
@@ -87,7 +88,7 @@ export async function copyMediaToClipboard(
   mediaType: string,
 ): Promise<'file' | 'image'> {
   if (!navigator.clipboard?.write) {
-    throw new Error('Clipboard is not available')
+    throw new Error(t('Clipboard is not available'))
   }
   const res = await fetch(url)
   if (!res.ok) throw new Error(`Copy failed (${res.status})`)
@@ -107,7 +108,7 @@ export async function copyMediaToClipboard(
     return 'image'
   }
 
-  throw new Error('Could not copy this file to the clipboard')
+  throw new Error(t('Could not copy this file to the clipboard'))
 }
 
 export type ShareMediaResult = 'shared' | 'cancelled' | 'unsupported' | 'downloaded_fallback'
@@ -220,16 +221,16 @@ export function webShareStepOptions(args: {
   const detailLines: string[] = []
   if (totalSteps > 1) {
     detailLines.push(
-      `Windows can share at most about 50 MB (and ${WEB_SHARE_MAX_FILES} files) at a time.`,
-      `Step ${step} of ${totalSteps}: share ${nextCount} file${nextCount === 1 ? '' : 's'} now` +
+      tf('Windows can share at most about 50 MB (and {files} files) at a time.', { files: WEB_SHARE_MAX_FILES }),
+      tf('Step {step} of {total}: share {count} now', { step, total: totalSteps, count: nextCount }) +
         (remainingShareCount > 0
-          ? `, then ${remainingShareCount} more after that.`
+          ? tf(', then {count} more after that.', { count: remainingShareCount })
           : '.'),
     )
   }
   if (tooLargeCount > 0) {
     detailLines.push(
-      `${tooLargeCount} file${tooLargeCount === 1 ? '' : 's'} larger than 50 MB cannot be shared and will be downloaded when you finish or stop.`,
+      tf('{count} larger than 50 MB cannot be shared and will be downloaded when you finish or stop.', { count: tooLargeCount }),
     )
     for (const label of oversizedLabels) {
       detailLines.push(label.startsWith('•') ? label : `• ${label}`)
@@ -239,17 +240,20 @@ export function webShareStepOptions(args: {
   return {
     title: multi
       ? sharedSoFar > 0
-        ? 'Continue sharing?'
-        : 'Share in multiple steps?'
-      : 'Some files are too large to share',
+        ? t('Continue sharing?')
+        : t('Share in multiple steps?')
+      : t('Some files are too large to share'),
     message: multi
       ? sharedSoFar > 0
-        ? `Shared ${sharedSoFar} so far. ${remainingShareCount + nextCount} still need the share sheet.`
-        : 'The share sheet can only take part of this selection at once. Use Share next for each batch until everything is done.'
-      : 'Files larger than 50 MB cannot be shared through Windows share.',
+        ? tf('{shared} shared so far. {remaining} still need the share sheet.', {
+            shared: sharedSoFar,
+            remaining: remainingShareCount + nextCount,
+          })
+        : t('The share sheet can only take part of this selection at once. Use Share next for each batch until everything is done.')
+      : t('Files larger than 50 MB cannot be shared through Windows share.'),
     detailLines: detailLines.length ? detailLines : undefined,
-    confirmLabel: multi ? (sharedSoFar > 0 ? 'Share next' : 'Share next') : 'Download oversized',
-    cancelLabel: sharedSoFar > 0 ? 'Stop' : 'Cancel',
+    confirmLabel: t('Share next'),
+    cancelLabel: sharedSoFar > 0 ? t('Stop') : t('Cancel'),
   }
 }
 
@@ -332,9 +336,9 @@ export function clearShareFileCache(): void {
 /** Short hint after downloading when the OS share sheet is unavailable. */
 export function shareDownloadFallbackMessage(): string {
   const ua = typeof navigator !== 'undefined' ? navigator.userAgent : ''
-  if (/iPhone|iPad|iPod/i.test(ua)) return 'Downloaded — share from Files or Photos'
-  if (/Android/i.test(ua)) return 'Downloaded — share from Files or Downloads'
-  return 'Downloaded — open the file to share it'
+  if (/iPhone|iPad|iPod/i.test(ua)) return t('Downloaded — share from Files or Photos')
+  if (/Android/i.test(ua)) return t('Downloaded — share from Files or Downloads')
+  return t('Downloaded — open the file to share it')
 }
 
 /**

@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 import { useCallback, useEffect, useMemo, useState, type MouseEvent as ReactMouseEvent } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
@@ -299,17 +300,17 @@ export default function RelatedMediaPicker({
             <input
               value={localId}
               onChange={(event) => setLocalId(event.target.value.replace(/\D/g, ''))}
-              placeholder="Database id"
-              aria-label="Database id"
+              placeholder={t('Database id')}
+              aria-label={t('Database id')}
               inputMode="numeric"
             />
             <select
               value={kind}
               onChange={(event) => setKind(event.target.value as 'identical' | 'similar')}
-              aria-label="Relation"
+              aria-label={t('Relation')}
             >
-              <option value="identical">Identical</option>
-              <option value="similar">Similar</option>
+              <option value="identical">{t('Identical')}</option>
+              <option value="similar">{t('Similar')}</option>
             </select>
             <button type="submit" className="btn btn-small" disabled={markBusy || parsedId == null}>
               {addMutation.isPending ? 'Adding…' : 'Add'}

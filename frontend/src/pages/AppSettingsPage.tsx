@@ -21,6 +21,7 @@ import { SettingsPageSizeListEditor } from '../components/SettingsPageSizeListEd
 import { useSaveFeedback, withSavedFeedback } from '../context/SaveFeedbackContext'
 import { useResolveDuplicates } from '../context/ResolveDuplicatesContext'
 import { useDevicePref } from '../hooks/useDevicePref'
+import { t, tf } from '../i18n'
 
 import { applyDisplayMode, syncDisplayModeFromServer } from '../utils/displayMode'
 
@@ -28,6 +29,7 @@ import { registerEscapeHandler } from '../utils/escapeStack'
 
 import { applyThemePreference } from '../utils/theme'
 import { shortcutGroups } from '../utils/keyboardShortcuts'
+import { LOCALES, setLocale } from '../i18n'
 
 import {
   DEFAULT_APP_SETTINGS,
@@ -80,6 +82,7 @@ export default function AppSettingsPage() {
         syncDisplayModeFromServer(result.display_mode)
       }
       applyThemePreference(result.theme)
+      setLocale(result.language)
       queryClient.setQueryData(['app-settings'], result)
       queryClient.invalidateQueries({ queryKey: ['media'] })
       queryClient.invalidateQueries({ queryKey: ['tags'] })
@@ -106,7 +109,7 @@ export default function AppSettingsPage() {
   if (isLoading && !data) {
     return (
       <div className="page">
-        <div className="empty">Loading settings...</div>
+        <div className="empty">{t('Loading settings...')}</div>
       </div>
     )
   }
@@ -115,9 +118,9 @@ export default function AppSettingsPage() {
     <div className="page">
       {isError && (
         <div className="banner error">
-          Could not load settings. Using defaults for now.{' '}
+          {t('Could not load settings. Using defaults for now.')}{' '}
           <button type="button" className="btn btn-small" onClick={() => refetch()}>
-            Retry
+            {t('Retry')}
           </button>
         </div>
       )}
@@ -129,7 +132,7 @@ export default function AppSettingsPage() {
           onClick={() => setGeneralOpen((v) => !v)}
           aria-expanded={generalOpen}
         >
-          <h2>General</h2>
+          <h2>{t('General')}</h2>
           <span className="panel-collapse-toggle" aria-hidden="true">
             {generalOpen ? '^' : 'v'}
           </span>
@@ -137,10 +140,9 @@ export default function AppSettingsPage() {
         {generalOpen && (
           <div className="panel-collapse-body">
       <div className="panel">
-        <h2>Theme</h2>
+        <h2>{t('Theme')}</h2>
         <p className="settings-hint">
-          Choose light or dark appearance, or match your operating system. System follows light or
-          dark mode from Windows or browser settings.
+          {t('Choose light or dark appearance, or match your operating system. System follows light or dark mode from Windows or browser settings.')}
         </p>
         <div className="settings-options">
           <label className="settings-radio">
@@ -150,7 +152,7 @@ export default function AppSettingsPage() {
               checked={settings.theme === 'dark'}
               onChange={() => save({ theme: 'dark' })}
             />
-            Dark
+            {t('Dark')}
           </label>
           <label className="settings-radio">
             <input
@@ -159,7 +161,7 @@ export default function AppSettingsPage() {
               checked={settings.theme === 'light'}
               onChange={() => save({ theme: 'light' })}
             />
-            Light
+            {t('Light')}
           </label>
           <label className="settings-radio">
             <input
@@ -168,16 +170,35 @@ export default function AppSettingsPage() {
               checked={settings.theme === 'system'}
               onChange={() => save({ theme: 'system' })}
             />
-            System (default)
+            {t('System (default)')}
           </label>
         </div>
       </div>
 
       <div className="panel">
-        <h2>Display</h2>
+        <h2>{t('Language')}</h2>
+        <p className="settings-hint">{t('Language used for every text in the app.')}</p>
+        <SettingsOption label={t('Language')}>
+          <select
+            value={settings.language}
+            onChange={(e) => {
+              setLocale(e.target.value)
+              save({ language: e.target.value as AppSettings['language'] })
+            }}
+          >
+            {LOCALES.map((locale) => (
+              <option key={locale.code} value={locale.code}>
+                {locale.name}
+              </option>
+            ))}
+          </select>
+        </SettingsOption>
+      </div>
+
+      <div className="panel">
+        <h2>{t('Display')}</h2>
         <p className="settings-hint">
-          Choose how the viewer opens. Window mode uses a native app window (Windows title bar with
-          minimize / maximize / close; no browser chrome). Browser mode opens a normal tab.
+          {t('Choose how the viewer opens. Window mode uses a native app window (Windows title bar with minimize / maximize / close; no browser chrome). Browser mode opens a normal tab.')}
         </p>
         <div className="settings-options">
           <label className="settings-radio">
@@ -187,7 +208,7 @@ export default function AppSettingsPage() {
               checked={settings.display_mode === 'browser'}
               onChange={() => save({ display_mode: 'browser' })}
             />
-            Browser tab (default)
+            {t('Browser tab (default)')}
           </label>
           <label className="settings-radio">
             <input
@@ -196,12 +217,12 @@ export default function AppSettingsPage() {
               checked={settings.display_mode === 'window'}
               onChange={() => save({ display_mode: 'window' })}
             />
-            Separate window (app-style)
+            {t('Separate window (app-style)')}
           </label>
         </div>
         <SettingsOption
-          label="Launch on startup"
-          hint="Starts the app when you sign in to Windows (system tray)."
+          label={t('Launch on startup')}
+          hint={t('Starts the app when you sign in to Windows (system tray).')}
         >
           <label className="settings-checkbox">
             <input
@@ -209,12 +230,12 @@ export default function AppSettingsPage() {
               checked={settings.launch_on_startup}
               onChange={(e) => save({ launch_on_startup: e.target.checked })}
             />
-            Open MediaViewer when Windows starts
+            {t('Open MediaViewer when Windows starts')}
           </label>
         </SettingsOption>
         <SettingsOption
-          label="Start minimized"
-          hint="When on, launching the app starts the server and tray only — no browser/window until you open it from the tray."
+          label={t('Start minimized')}
+          hint={t('When on, launching the app starts the server and tray only — no browser/window until you open it from the tray.')}
         >
           <label className="settings-checkbox">
             <input
@@ -222,7 +243,7 @@ export default function AppSettingsPage() {
               checked={settings.start_minimized}
               onChange={(e) => save({ start_minimized: e.target.checked })}
             />
-            Do not open the viewer on launch (default)
+            {t('Do not open the viewer on launch (default)')}
           </label>
         </SettingsOption>
       </div>
@@ -237,7 +258,7 @@ export default function AppSettingsPage() {
           onClick={() => setShortcutsOpen((v) => !v)}
           aria-expanded={shortcutsOpen}
         >
-          <h2>Shortcuts</h2>
+          <h2>{t('Shortcuts')}</h2>
           <span className="panel-collapse-toggle" aria-hidden="true">
             {shortcutsOpen ? '^' : 'v'}
           </span>
@@ -245,11 +266,9 @@ export default function AppSettingsPage() {
         {shortcutsOpen && (
           <div className="panel-collapse-body">
             <div className="panel">
-              <h2>Keyboard shortcuts</h2>
+              <h2>{t('Keyboard shortcuts')}</h2>
               <p className="settings-hint">
-                Built-in keys for the viewer and overlays. Main navigation (←/→ between files, page
-                Previous/Next, and wheel tilt paging) is omitted here for now. Bindings are not
-                editable yet.
+                {t('Built-in keys for the viewer and overlays. Main navigation (←/→ between files, page Previous/Next, and wheel tilt paging) is omitted here for now. Bindings are not editable yet.')}
               </p>
               <div className="settings-shortcuts">
                 {shortcutGroups().map(({ group, items }) => (
@@ -278,7 +297,7 @@ export default function AppSettingsPage() {
           onClick={() => setTagsOpen((v) => !v)}
           aria-expanded={tagsOpen}
         >
-          <h2>Tags</h2>
+          <h2>{t('Tags')}</h2>
           <span className="panel-collapse-toggle" aria-hidden="true">
             {tagsOpen ? '^' : 'v'}
           </span>
@@ -286,11 +305,9 @@ export default function AppSettingsPage() {
         {tagsOpen && (
           <div className="panel-collapse-body">
       <div className="panel">
-        <h2>Tags</h2>
+        <h2>{t('Tags')}</h2>
         <p className="settings-hint">
-          When enabled, media and the Tags list show every stored tag row as is, ignoring
-          aliases. When disabled, a tag that is an alias of another tag is displayed as the
-          tag that carries the alias, and duplicates merge into one.
+          {t('When enabled, media and the Tags list show every stored tag row as is, ignoring aliases. When disabled, a tag that is an alias of another tag is displayed as the tag that carries the alias, and duplicates merge into one.')}
         </p>
         <label className="settings-checkbox">
           <input
@@ -298,11 +315,11 @@ export default function AppSettingsPage() {
             checked={settings.display_tag_aliases}
             onChange={(e) => save({ display_tag_aliases: e.target.checked })}
           />
-          Display tag aliases
+          {t('Display tag aliases')}
         </label>
         <SettingsPageSizeListEditor
-          label="Tags per page options"
-          hint="Numbers shown in the Tags page dropdown. All is always available and is not listed here. The live size is chosen on Tags and saved on that device only."
+          label={t('Tags per page options')}
+          hint={t('Numbers shown in the Tags page dropdown. All is always available and is not listed here. The live size is chosen on Tags and saved on that device only.')}
           values={settings.tags_page_sizes}
           min={TAGS_PAGE_SIZE_MIN}
           max={TAGS_PAGE_SIZE_MAX}
@@ -313,10 +330,9 @@ export default function AppSettingsPage() {
       </div>
 
       <div className="panel">
-        <h2>Hidden tags</h2>
+        <h2>{t('Hidden tags')}</h2>
         <p className="settings-hint">
-          Hide media in the viewer by tag group or individual tag. The Hide hidden tags button on the
-          viewer toggles visibility; its on/off state is saved automatically.
+          {t('Hide media in the viewer by tag group or individual tag. The Hide hidden tags button on the viewer toggles visibility; its on/off state is saved automatically.')}
         </p>
         <HiddenTagsPicker
           tagValue={settings.viewer_exclude_tags}
@@ -331,16 +347,14 @@ export default function AppSettingsPage() {
           disabled={recalc.isPending}
           onClick={() => void recalc.mutateAsync()}
         >
-          {recalc.isPending ? 'Recalculating…' : 'Recalculate tag counts'}
+          {recalc.isPending ? t('Recalculating…') : t('Recalculate tag counts')}
         </button>
       </div>
 
       <div className="panel">
-        <h2>Hide content</h2>
+        <h2>{t('Hide content')}</h2>
         <p className="settings-hint">
-          Blur previews and full views for media that have any tag in a rule. Reveal is saved in
-          settings (Viewer Show hidden content or tap a blurred card). Use Hide again here to
-          re-blur a rule or all rules.
+          {t('Blur previews and full views for media that have any tag in a rule. Reveal is saved in settings (Viewer Show hidden content or tap a blurred card). Use Hide again here to re-blur a rule or all rules.')}
         </p>
         <ContentHideRulesEditor
           rules={settings.content_hide_rules}
@@ -367,7 +381,7 @@ export default function AppSettingsPage() {
           onClick={() => setViewerOpen((v) => !v)}
           aria-expanded={viewerOpen}
         >
-          <h2>Viewer</h2>
+          <h2>{t('Viewer')}</h2>
           <span className="panel-collapse-toggle" aria-hidden="true">
             {viewerOpen ? '^' : 'v'}
           </span>
@@ -375,10 +389,10 @@ export default function AppSettingsPage() {
         {viewerOpen && (
           <div className="panel-collapse-body">
             <div className="panel settings-subpanel">
-              <h3 className="settings-subpanel-title">UI</h3>
+              <h3 className="settings-subpanel-title">{t('UI')}</h3>
               <SettingsOption
-                label="Tag layout"
-                hint="Chips keeps the tag filter above the grid. Sidebar lists current-page tags on the left. Saved on this device only."
+                label={t('Tag layout')}
+                hint={t('Chips keeps the tag filter above the grid. Sidebar lists current-page tags on the left. Saved on this device only.')}
               >
                 <select
                   value={tagLayout}
@@ -388,38 +402,38 @@ export default function AppSettingsPage() {
                     )
                   }
                 >
-                  <option value="sidebar">Left sidebar</option>
-                  <option value="chips">Chips above the grid</option>
+                  <option value="sidebar">{t('Left sidebar')}</option>
+                  <option value="chips">{t('Chips above the grid')}</option>
                 </select>
               </SettingsOption>
             </div>
             <div className="panel settings-subpanel">
-              <h3 className="settings-subpanel-title">Viewer</h3>
-              <SettingsOption label="Default sort">
+              <h3 className="settings-subpanel-title">{t('Viewer')}</h3>
+              <SettingsOption label={t('Default sort')}>
                 <select
                   value={settings.viewer_sort}
                   onChange={(e) => save({ viewer_sort: e.target.value as AppSettings['viewer_sort'] })}
                 >
-                  <option value="date_desc">Newest</option>
-                  <option value="date_asc">Oldest</option>
-                  <option value="rating_desc">Highest rated</option>
-                  <option value="rating_asc">Lowest rated</option>
-                  <option value="random">Random</option>
+                  <option value="date_desc">{t('Newest')}</option>
+                  <option value="date_asc">{t('Oldest')}</option>
+                  <option value="rating_desc">{t('Highest rated')}</option>
+                  <option value="rating_asc">{t('Lowest rated')}</option>
+                  <option value="random">{t('Random')}</option>
                 </select>
               </SettingsOption>
-              <SettingsOption label="Show discarded">
+              <SettingsOption label={t('Show discarded')}>
                 <label className="settings-checkbox">
                   <input
                     type="checkbox"
                     checked={settings.viewer_include_discarded}
                     onChange={(e) => save({ viewer_include_discarded: e.target.checked })}
                   />
-                  Include discarded media by default
+                  {t('Include discarded media by default')}
                 </label>
               </SettingsOption>
               <SettingsOption
-                label="Grid thumbnail size"
-                hint="Saved on this device only."
+                label={t('Grid thumbnail size')}
+                hint={t('Saved on this device only.')}
               >
                 <select
                   value={gridThumbnailSize}
@@ -431,14 +445,14 @@ export default function AppSettingsPage() {
                     )
                   }
                 >
-                  <option value="compact">Compact</option>
-                  <option value="normal">Normal</option>
-                  <option value="large">Large</option>
+                  <option value="compact">{t('Compact')}</option>
+                  <option value="normal">{t('Normal')}</option>
+                  <option value="large">{t('Large')}</option>
                 </select>
               </SettingsOption>
               <SettingsOption
-                label="Grid videos"
-                hint="When off, videos play only while the pointer hovers the preview."
+                label={t('Grid videos')}
+                hint={t('When off, videos play only while the pointer hovers the preview.')}
               >
                 <label className="settings-checkbox">
                   <input
@@ -446,22 +460,22 @@ export default function AppSettingsPage() {
                     checked={settings.grid_video_autoplay}
                     onChange={(e) => save({ grid_video_autoplay: e.target.checked })}
                   />
-                  Autoplay all videos in grid (loop)
+                  {t('Autoplay all videos in grid (loop)')}
                 </label>
               </SettingsOption>
-              <SettingsOption label="Open media detail">
+              <SettingsOption label={t('Open media detail')}>
                 <label className="settings-checkbox">
                   <input
                     type="checkbox"
                     checked={settings.media_open_on_double_click}
                     onChange={(e) => save({ media_open_on_double_click: e.target.checked })}
                   />
-                  Require double-click to open (single-click when off)
+                  {t('Require double-click to open (single-click when off)')}
                 </label>
               </SettingsOption>
               <SettingsOption
-                label="Media number"
-                hint="Source = site post id. Database = internal row id."
+                label={t('Media number')}
+                hint={t('Source = site post id. Database = internal row id.')}
               >
                 <select
                   value={settings.viewer_media_numbering}
@@ -471,13 +485,13 @@ export default function AppSettingsPage() {
                     })
                   }
                 >
-                  <option value="source">Source post number</option>
-                  <option value="db">Database ID</option>
+                  <option value="source">{t('Source post number')}</option>
+                  <option value="db">{t('Database ID')}</option>
                 </select>
               </SettingsOption>
               <SettingsOption
-                label="Media detail tags"
-                hint="When on, media detail shows the first 25 tags and a dark Show more (+N) chip."
+                label={t('Media detail tags')}
+                hint={t('When on, media detail shows the first 25 tags and a dark Show more (+N) chip.')}
               >
                 <label className="settings-checkbox">
                   <input
@@ -485,12 +499,12 @@ export default function AppSettingsPage() {
                     checked={settings.media_detail_tags_collapsed}
                     onChange={(e) => save({ media_detail_tags_collapsed: e.target.checked })}
                   />
-                  Collapse tags by default
+                  {t('Collapse tags by default')}
                 </label>
               </SettingsOption>
               <SettingsPageSizeListEditor
-                label="Items per page options"
-                hint="Numbers shown in the Viewer page-size dropdown. The live size is chosen on the Viewer and saved on that device only."
+                label={t('Items per page options')}
+                hint={t('Numbers shown in the Viewer page-size dropdown. The live size is chosen on the Viewer and saved on that device only.')}
                 values={settings.viewer_page_sizes}
                 min={VIEWER_PAGE_SIZE_MIN}
                 max={VIEWER_PAGE_SIZE_MAX}
@@ -510,7 +524,7 @@ export default function AppSettingsPage() {
           onClick={() => setOtherOpen((v) => !v)}
           aria-expanded={otherOpen}
         >
-          <h2>Other</h2>
+          <h2>{t('Other')}</h2>
           <span className="panel-collapse-toggle" aria-hidden="true">
             {otherOpen ? '^' : 'v'}
           </span>
@@ -518,10 +532,10 @@ export default function AppSettingsPage() {
         {otherOpen && (
           <div className="panel-collapse-body">
             <div className="panel settings-subpanel">
-              <h3 className="settings-subpanel-title">Scrape</h3>
+              <h3 className="settings-subpanel-title">{t('Scrape')}</h3>
               <SettingsOption
-                label="Hide Scrape page"
-                hint="While hidden, scraping is off: no Rescrape or Update tags in media detail, and scrape browsers are not checked or updated at startup."
+                label={t('Hide Scrape page')}
+                hint={t('While hidden, scraping is off: no Rescrape or Update tags in media detail, and scrape browsers are not checked or updated at startup.')}
               >
                 <label className="settings-checkbox">
                   <input
@@ -529,14 +543,14 @@ export default function AppSettingsPage() {
                     checked={settings.hide_scrape_page}
                     onChange={(e) => save({ hide_scrape_page: e.target.checked })}
                   />
-                  Hide Scrape page in navigation (default)
+                  {t('Hide Scrape page in navigation (default)')}
                 </label>
               </SettingsOption>
               {!settings.hide_scrape_page && (
                 <>
                   <SettingsOption
-                    label="Never auto-run scrape"
-                    hint="Extension downloads wait in Queue to scrape until you press Run scrape. Turn this off to start downloading as soon as a link arrives."
+                    label={t('Never auto-run scrape')}
+                    hint={t('Extension downloads wait in Queue to scrape until you press Run scrape. Turn this off to start downloading as soon as a link arrives.')}
                   >
                     <label className="settings-checkbox">
                       <input
@@ -544,12 +558,12 @@ export default function AppSettingsPage() {
                         checked={settings.never_auto_run_scrape}
                         onChange={(e) => save({ never_auto_run_scrape: e.target.checked })}
                       />
-                      Never auto-run scrape
+                      {t('Never auto-run scrape')}
                     </label>
                   </SettingsOption>
                   <SettingsOption
-                    label="Local files"
-                    hint="Where a Local scrape stores files. Keep in the original folder links them in place. Copy into the app folder saves a copy under media/ and leaves the original. Default is the original folder. The Local scrape page has the same choice."
+                    label={t('Local files')}
+                    hint={t('Where a Local scrape stores files. Keep in the original folder links them in place. Copy into the app folder saves a copy under media/ and leaves the original. Default is the original folder. The Local scrape page has the same choice.')}
                   >
                     <select
                       value={settings.local_import_storage}
@@ -559,13 +573,13 @@ export default function AppSettingsPage() {
                         })
                       }
                     >
-                      <option value="link">Keep in the original folder</option>
-                      <option value="copy">Copy into the app folder</option>
+                      <option value="link">{t('Keep in the original folder')}</option>
+                      <option value="copy">{t('Copy into the app folder')}</option>
                     </select>
                   </SettingsOption>
                   <SettingsOption
-                    label="Skip identical files"
-                    hint="A new post that matches a library file in the identical band is not downloaded. Its tags and URL are added to the kept file. Similar files are still downloaded."
+                    label={t('Skip identical files')}
+                    hint={t('A new post that matches a library file in the identical band is not downloaded. Its tags and URL are added to the kept file. Similar files are still downloaded.')}
                   >
                     <label className="settings-checkbox">
                       <input
@@ -573,12 +587,12 @@ export default function AppSettingsPage() {
                         checked={settings.scrape_skip_identical}
                         onChange={(e) => save({ scrape_skip_identical: e.target.checked })}
                       />
-                      Skip identical downloads
+                      {t('Skip identical downloads')}
                     </label>
                   </SettingsOption>
                   <SettingsOption
-                    label="Downloads at once"
-                    hint="How many media files download at the same time. 1 waits for each file to finish. Default 2, maximum 6. Applies to the next scrape."
+                    label={t('Downloads at once')}
+                    hint={t('How many media files download at the same time. 1 waits for each file to finish. Default 2, maximum 6. Applies to the next scrape.')}
                   >
                     <SettingsNumberInput
                       value={settings.scrape_concurrency}
@@ -587,7 +601,7 @@ export default function AppSettingsPage() {
                       onCommit={(n) => save({ scrape_concurrency: n })}
                     />
                   </SettingsOption>
-                  <SettingsOption label="Default limit">
+                  <SettingsOption label={t('Default limit')}>
                     <SettingsNumberInput
                       value={settings.scrape_default_limit}
                       min={0}
@@ -595,18 +609,18 @@ export default function AppSettingsPage() {
                       onCommit={(n) => save({ scrape_default_limit: n })}
                     />
                   </SettingsOption>
-                  <SettingsOption label="Default sort">
+                  <SettingsOption label={t('Default sort')}>
                     <select
                       value={settings.scrape_default_sort}
                       onChange={(e) =>
                         save({ scrape_default_sort: e.target.value as AppSettings['scrape_default_sort'] })
                       }
                     >
-                      <option value="date_desc">Newest first</option>
-                      <option value="date_asc">Oldest first</option>
+                      <option value="date_desc">{t('Newest first')}</option>
+                      <option value="date_asc">{t('Oldest first')}</option>
                     </select>
                   </SettingsOption>
-                  <SettingsOption label="Default exclude tags">
+                  <SettingsOption label={t('Default exclude tags')}>
                     <ExcludeTagsPicker
                       value={settings.scrape_default_exclude_tags}
                       onChange={(next) => save({ scrape_default_exclude_tags: next })}
@@ -615,14 +629,13 @@ export default function AppSettingsPage() {
                   </SettingsOption>
                   <SiteApiAuthSettingsBlock />
                   <div className="panel settings-subpanel">
-                    <h3 className="settings-subpanel-title">Scrape browser</h3>
+                    <h3 className="settings-subpanel-title">{t('Scrape browser')}</h3>
                     <p className="settings-hint">
-                      Browser used to open site pages while scraping. Auto picks Obscura when it is
-                      installed and Playwright Chromium otherwise.
+                      {t('Browser used to open site pages while scraping. Auto picks Obscura when it is installed and Playwright Chromium otherwise.')}
                     </p>
                     <SettingsOption
-                      label="Check for updates on start"
-                      hint="Installed scrape browsers, at most once a day. Off by default when Windows reports a metered connection."
+                      label={t('Check for updates on start')}
+                      hint={t('Installed scrape browsers, at most once a day. Off by default when Windows reports a metered connection.')}
                     >
                       <label className="settings-checkbox">
                         <input
@@ -630,7 +643,7 @@ export default function AppSettingsPage() {
                           checked={settings.check_browser_updates_on_start}
                           onChange={(e) => save({ check_browser_updates_on_start: e.target.checked })}
                         />
-                        Check for browser updates when the app starts
+                        {t('Check for browser updates when the app starts')}
                       </label>
                     </SettingsOption>
                     <ScrapeBrowserList
@@ -643,10 +656,10 @@ export default function AppSettingsPage() {
             </div>
 
             <div className="panel settings-subpanel">
-              <h3 className="settings-subpanel-title">Tags &amp; duplicates</h3>
+              <h3 className="settings-subpanel-title">{t('Tags & duplicates')}</h3>
               <SettingsOption
-                label="Untyped site tags"
-                hint="When the site does not send a tag type (or HTML has no group class), assign the current default tag group or Unknown."
+                label={t('Untyped site tags')}
+                hint={t('When the site does not send a tag type (or HTML has no group class), assign the current default tag group or Unknown.')}
               >
                 <select
                   value={settings.tags_untyped_group}
@@ -656,13 +669,13 @@ export default function AppSettingsPage() {
                     })
                   }
                 >
-                  <option value="default">Default tag group</option>
-                  <option value="unknown">Unknown group</option>
+                  <option value="default">{t('Default tag group')}</option>
+                  <option value="unknown">{t('Unknown group')}</option>
                 </select>
               </SettingsOption>
               <SettingsOption
-                label="Sort tags within groups"
-                hint="Viewer and tag lists: order by tag name or by each tag’s order number."
+                label={t('Sort tags within groups')}
+                hint={t('Viewer and tag lists: order by tag name or by each tag’s order number.')}
               >
                 <select
                   value={settings.tags_sort_mode}
@@ -672,13 +685,13 @@ export default function AppSettingsPage() {
                     })
                   }
                 >
-                  <option value="order">Order</option>
-                  <option value="name">Name</option>
+                  <option value="order">{t('Order')}</option>
+                  <option value="name">{t('Name')}</option>
                 </select>
               </SettingsOption>
               <SettingsOption
-                label="Selected tags display"
-                hint="Viewer filters and tag/group pickers: how selected chips are shown."
+                label={t('Selected tags display')}
+                hint={t('Viewer filters and tag/group pickers: how selected chips are shown.')}
               >
                 <select
                   value={settings.tags_select_display_mode}
@@ -689,14 +702,14 @@ export default function AppSettingsPage() {
                     })
                   }
                 >
-                  <option value="panel">Move to panel above list</option>
-                  <option value="front">Highlight and move to front of list</option>
-                  <option value="highlight">Highlight in list only</option>
+                  <option value="panel">{t('Move to panel above list')}</option>
+                  <option value="front">{t('Highlight and move to front of list')}</option>
+                  <option value="highlight">{t('Highlight in list only')}</option>
                 </select>
               </SettingsOption>
               <SettingsOption
-                label="New tag / group order"
-                hint="When Order is left empty on Add tags or Add tag group: insert alphabetically by name (with shift), or append at the end."
+                label={t('New tag / group order')}
+                hint={t('When Order is left empty on Add tags or Add tag group: insert alphabetically by name (with shift), or append at the end.')}
               >
                 <select
                   value={settings.tags_auto_order_mode}
@@ -706,13 +719,13 @@ export default function AppSettingsPage() {
                     })
                   }
                 >
-                  <option value="by_name">Insert by name</option>
-                  <option value="end">Add at end</option>
+                  <option value="by_name">{t('Insert by name')}</option>
+                  <option value="end">{t('Add at end')}</option>
                 </select>
               </SettingsOption>
               <SettingsOption
-                label="Similar image sensitivity"
-                hint="Hamming distance. 0–1 (within this cap) counts as Identical (same picture, including different resolution). 2 up to this value counts as Similar (crops, watermarks)."
+                label={t('Similar image sensitivity')}
+                hint={t('Hamming distance. 0–1 (within this cap) counts as Identical (same picture, including different resolution). 2 up to this value counts as Similar (crops, watermarks).')}
               >
                 <SettingsNumberInput
                   value={settings.phash_threshold}
@@ -729,7 +742,7 @@ export default function AppSettingsPage() {
 
       {mutation.isError && (
         <div className="error">
-          {mutation.error instanceof Error ? mutation.error.message : 'Failed to save settings'}
+          {mutation.error instanceof Error ? mutation.error.message : t('Failed to save settings')}
         </div>
       )}
     </div>
@@ -740,11 +753,11 @@ function ResolveSimilarFilesSetting() {
   const { openResolveDuplicates } = useResolveDuplicates()
   return (
     <SettingsOption
-      label="Resolve similar files"
-      hint="Opens a panel that walks identical groups one by one (auto-merge into the larger file), then similar groups (keep one or several)."
+      label={t('Resolve similar files')}
+      hint={t('Opens a panel that walks identical groups one by one (auto-merge into the larger file), then similar groups (keep one or several).')}
     >
       <button type="button" className="btn" onClick={openResolveDuplicates}>
-        Resolve similar files
+        {t('Resolve similar files')}
       </button>
     </SettingsOption>
   )
@@ -784,10 +797,9 @@ function SiteApiAuthSettingsBlock() {
 
   return (
     <div className="panel settings-subpanel">
-      <h3 className="settings-subpanel-title">Source API credentials</h3>
+      <h3 className="settings-subpanel-title">{t('Source API credentials')}</h3>
       <p className="settings-hint">
-        Some gallery Sources need an API User ID and API key from that site&apos;s account options.
-        Values stay in a local secrets file next to the installed adapter (not in git).
+        {t('Some gallery Sources need an API User ID and API key from that site&apos;s account options. Values stay in a local secrets file next to the installed adapter (not in git).')}
       </p>
       {rows.map((row) => {
         const draft = drafts[row.site_id] ?? { api_user_id: row.api_user_id, api_key: row.api_key }
@@ -795,9 +807,9 @@ function SiteApiAuthSettingsBlock() {
           <div key={row.site_id} className="settings-site-auth">
             <h4 className="settings-subpanel-title">{row.name}</h4>
             <p className="settings-hint">
-              On {row.name}, open Account → Options, copy User ID and API key, then paste here.
+              {tf('On {site}, open Account → Options, copy User ID and API key, then paste here.', { site: row.name })}
             </p>
-            <SettingsOption label="User ID">
+            <SettingsOption label={t('User ID')}>
               <input
                 type="text"
                 autoComplete="off"
@@ -816,7 +828,7 @@ function SiteApiAuthSettingsBlock() {
                 }}
               />
             </SettingsOption>
-            <SettingsOption label="API key">
+            <SettingsOption label={t('API key')}>
               <div className="settings-secret-input">
                 <input
                   type={apiKeyVisible[row.site_id] ? 'text' : 'password'}
@@ -838,7 +850,7 @@ function SiteApiAuthSettingsBlock() {
                 <button
                   type="button"
                   className="btn btn-small settings-secret-toggle"
-                  aria-label={apiKeyVisible[row.site_id] ? 'Hide API key' : 'Show API key'}
+                  aria-label={apiKeyVisible[row.site_id] ? t('Hide API key') : t('Show API key')}
                   aria-pressed={Boolean(apiKeyVisible[row.site_id])}
                   onClick={() =>
                     setApiKeyVisible((prev) => ({

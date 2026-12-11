@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 import { useEffect, useRef, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { removeTagAlias } from '../api/client'
@@ -71,7 +72,7 @@ export default function TagAliasCell({ tag, allTags }: Props) {
           onClick={() => setOpen((current) => !current)}
           aria-label={`Add alias for ${tag.name}`}
           aria-expanded={open}
-          title="Add aliases (alternate names shown as this tag)"
+          title={t('Add aliases (alternate names shown as this tag)')}
         >
           +
         </button>

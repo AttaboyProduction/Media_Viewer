@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { paginationItemCount, parseGoToPage } from '../../utils/pagination'
+import { t, tf } from '../../i18n'
 
 export interface PageSizeOption {
   value: number
@@ -61,8 +62,8 @@ export default function PaginationBar({
         className="btn pagination-edge-btn"
         disabled={page <= 1}
         onClick={() => onPageChange(1)}
-        title="First page"
-        aria-label="First page"
+        title={t('First page')}
+        aria-label={t('First page')}
       >
         ⇤
       </button>
@@ -72,17 +73,17 @@ export default function PaginationBar({
         disabled={page <= 1}
         onClick={() => onPageChange(Math.max(1, page - 1))}
       >
-        Previous
+        {t('Previous')}
       </button>
       <label className="pagination-go-to">
-        <span className="pagination-go-to-label">Page</span>
+        <span className="pagination-go-to-label">{t('Page')}</span>
         <input
           type="text"
           inputMode="numeric"
           pattern="[0-9]*"
           className="pagination-go-to-input"
           value={goToDraft}
-          aria-label={`Go to page (1–${pages})`}
+          aria-label={tf('Go to page (1–{pages})', { pages })}
           size={Math.max(2, String(pages).length)}
           onChange={(event) => setGoToDraft(event.target.value)}
           onBlur={commitGoTo}
@@ -98,7 +99,7 @@ export default function PaginationBar({
             }
           }}
         />
-        <span className="pagination-go-to-of">of {pages}</span>
+        <span className="pagination-go-to-of">{tf('of {pages}', { pages })}</span>
       </label>
       <button
         type="button"
@@ -106,20 +107,20 @@ export default function PaginationBar({
         disabled={page >= pages}
         onClick={() => onPageChange(Math.min(pages, page + 1))}
       >
-        Next
+        {t('Next')}
       </button>
       <button
         type="button"
         className="btn pagination-edge-btn"
         disabled={page >= pages}
         onClick={() => onPageChange(pages)}
-        title="Last page"
-        aria-label="Last page"
+        title={t('Last page')}
+        aria-label={t('Last page')}
       >
         ⇥
       </button>
       <span className="pagination-item-count">
-        ({paginationItemCount(shown, total, noun)})
+        ({paginationItemCount(shown, total, t(noun))})
       </span>
       {showPageSize && (
         <label className="pagination-page-size">

@@ -25,6 +25,7 @@ import { useContentHide } from '../hooks/useContentHide'
 import { useKeyboardRating } from '../hooks/useKeyboardRating'
 import { DEFAULT_APP_SETTINGS } from '../types/appSettings'
 import { registerEscapeHandler } from '../utils/escapeStack'
+import { t } from '../i18n'
 import { useHorizontalWheelNav } from '../hooks/useHorizontalWheelNav'
 import {
   shouldSkipKeyboardChord,
@@ -232,17 +233,17 @@ export default function MediaDetailModal({
     if (!media || actionBusy) return
     if (media.is_discarded) {
       const ok = await confirm({
-        title: 'Restore media',
-        message: 'Restore this item to the viewer?',
-        confirmLabel: 'Restore',
+        title: t('Restore media'),
+        message: t('Restore this item to the viewer?'),
+        confirmLabel: t('Restore'),
       })
       if (ok) discardMutation.mutate(false)
       return
     }
     const ok = await confirm({
-      title: 'Discard media',
-      message: 'Discard this item from viewing?',
-      confirmLabel: 'Discard',
+      title: t('Discard media'),
+      message: t('Discard this item from viewing?'),
+      confirmLabel: t('Discard'),
     })
     if (ok) discardMutation.mutate(true)
   }, [media, actionBusy, confirm, discardMutation])
@@ -250,11 +251,11 @@ export default function MediaDetailModal({
   const promptDeletePermanent = useCallback(async () => {
     if (!media || actionBusy) return
     const ok = await confirm({
-      title: 'Delete media',
+      title: t('Delete media'),
       message: isLinked
-        ? 'Remove this item from the library? The file on disk will not be deleted.'
-        : 'Permanently delete this file and all metadata (tags, ratings)? This cannot be undone.',
-      confirmLabel: 'Delete',
+        ? t('Remove this item from the library? The file on disk will not be deleted.')
+        : t('Permanently delete this file and all metadata (tags, ratings)? This cannot be undone.'),
+      confirmLabel: t('Delete'),
       danger: true,
     })
     if (ok) deleteMutation.mutate()
@@ -328,7 +329,7 @@ export default function MediaDetailModal({
       void keybindMutation.mutate({
         add,
         remove,
-        label: `${tag.name} ${has ? 'removed' : 'added'}`,
+        label: `${tag.name} ${has ? t('removed') : t('added')}`,
       })
     },
     [mediaId, queryClient],
@@ -500,7 +501,7 @@ export default function MediaDetailModal({
     return (
       <div className="modal-backdrop" onClick={onClose}>
         <div className="modal" onClick={(e) => e.stopPropagation()}>
-          Loading...
+          {t('Loading...')}
         </div>
       </div>
     )
@@ -580,8 +581,8 @@ export default function MediaDetailModal({
         className="btn btn-small modal-nav-btn"
         onClick={goPrev}
         disabled={!canPrev || navBusy}
-        title="Previous"
-        aria-label="Previous media"
+        title={t('Previous')}
+        aria-label={t('Previous media')}
       >
         &lt;
       </button>
@@ -592,8 +593,8 @@ export default function MediaDetailModal({
             className="btn btn-small modal-zoom-btn"
             onClick={() => bumpZoom(-ZOOM_STEP)}
             disabled={zoom <= ZOOM_MIN}
-            title="Zoom out"
-            aria-label="Zoom out"
+            title={t('Zoom out')}
+            aria-label={t('Zoom out')}
           >
             −
           </button>
@@ -602,8 +603,8 @@ export default function MediaDetailModal({
             className="btn btn-small modal-zoom-btn"
             onClick={setFit}
             disabled={zoom <= ZOOM_MIN}
-            title="Fit to window"
-            aria-label="Fit to window"
+            title={t('Fit to window')}
+            aria-label={t('Fit to window')}
           >
             Fit
           </button>
@@ -611,8 +612,8 @@ export default function MediaDetailModal({
             type="button"
             className="btn btn-small modal-zoom-btn"
             onClick={setFill}
-            title="Fill window (narrower side)"
-            aria-label="Fill window"
+            title={t('Fill window (narrower side)')}
+            aria-label={t('Fill window')}
           >
             Fill
           </button>
@@ -621,8 +622,8 @@ export default function MediaDetailModal({
             className="btn btn-small modal-zoom-btn"
             onClick={() => bumpZoom(ZOOM_STEP)}
             disabled={zoom >= ZOOM_MAX}
-            title="Zoom in"
-            aria-label="Zoom in"
+            title={t('Zoom in')}
+            aria-label={t('Zoom in')}
           >
             +
           </button>
@@ -632,8 +633,8 @@ export default function MediaDetailModal({
         type="button"
         className="media-fullscreen-btn"
         onClick={() => setExpanded((v) => !v)}
-        title={expanded ? 'Exit full view (F)' : 'Full view (F)'}
-        aria-label={expanded ? 'Exit full view' : 'Full view'}
+        title={expanded ? t('Exit full view (F)') : t('Full view (F)')}
+        aria-label={expanded ? t('Exit full view') : t('Full view')}
       >
         {expanded ? (
           <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true">
@@ -656,8 +657,8 @@ export default function MediaDetailModal({
         className="btn btn-small modal-nav-btn"
         onClick={goNext}
         disabled={!canNext || navBusy}
-        title="Next"
-        aria-label="Next media"
+        title={t('Next')}
+        aria-label={t('Next media')}
       >
         &gt;
       </button>
@@ -682,8 +683,8 @@ export default function MediaDetailModal({
           onClose()
         }}
         disabled={busy}
-        title="Close"
-        aria-label="Close"
+        title={t('Close')}
+        aria-label={t('Close')}
       >
         ×
       </button>
@@ -703,7 +704,7 @@ export default function MediaDetailModal({
                     disabled={busy || contentLocked}
                     onClick={() => refreshTagsMutation.mutate()}
                   >
-                    {refreshTagsMutation.isPending ? 'Updating tags…' : 'Update tags from URLs'}
+                    {refreshTagsMutation.isPending ? t('Updating tags…') : t('Update tags from URLs')}
                   </button>
                   <button
                     type="button"
@@ -711,7 +712,7 @@ export default function MediaDetailModal({
                     disabled={busy}
                     onClick={() => rescrapeMutation.mutate()}
                   >
-                    {rescrapeMutation.isPending ? 'Rescraping…' : 'Rescrape media'}
+                    {rescrapeMutation.isPending ? t('Rescraping…') : t('Rescrape media')}
                   </button>
                 </>
               )}
@@ -728,7 +729,7 @@ export default function MediaDetailModal({
                 }}
                 aria-expanded={relatedOpen}
               >
-                Add related files
+                {t('Add related files')}
               </button>
             </div>
             <div className="modal-viewer-info-actions-row">
@@ -736,7 +737,7 @@ export default function MediaDetailModal({
                 type="button"
                 className={`btn btn-small btn-compact${media.is_discarded ? ' btn-primary' : ''}`}
                 disabled={busy}
-                title={media.is_discarded ? 'Restore (Delete)' : 'Discard (Delete)'}
+                title={media.is_discarded ? t('Restore (Delete)') : t('Discard (Delete)')}
                 aria-keyshortcuts="Delete"
                 onClick={() => void promptDiscard()}
               >
@@ -746,10 +747,10 @@ export default function MediaDetailModal({
                 type="button"
                 className="btn btn-small btn-danger btn-compact"
                 disabled={busy}
-                title="Delete permanently (Ctrl+Delete)"
+                title={t('Delete permanently (Ctrl+Delete)')}
                 onClick={() => void promptDeletePermanent()}
               >
-                {deleteMutation.isPending ? 'Deleting…' : 'Delete permanently'}
+                {deleteMutation.isPending ? t('Deleting…') : t('Delete permanently')}
               </button>
               {isLinked && (
                 <button
@@ -758,25 +759,25 @@ export default function MediaDetailModal({
                   disabled={busy}
                   onClick={async () => {
                     const ok = await confirm({
-                      title: 'Delete from local folder',
+                      title: t('Delete from local folder'),
                       message:
-                        'Delete the file from its folder and keep a copy in the library, like a scraped file? The folder file cannot be restored.',
-                      confirmLabel: 'Delete file',
+                        t('Delete the file from its folder and keep a copy in the library, like a scraped file? The folder file cannot be restored.'),
+                      confirmLabel: t('Delete file'),
                       danger: true,
                     })
                     if (ok) deleteLocalFileMutation.mutate()
                   }}
                 >
                   {deleteLocalFileMutation.isPending
-                    ? 'Deleting file…'
-                    : 'Delete from local folder'}
+                    ? t('Deleting file…')
+                    : t('Delete from local folder')}
                 </button>
               )}
             </div>
             <p className="modal-viewer-info-hint">
               {expanded
-                ? 'Use ← → to navigate · Esc exits full view · F toggles full view · Delete discards · Ctrl+Delete deletes · Ctrl+scroll to zoom'
-                : 'Use ← → to navigate · F full view · Esc closes · Delete discards/restores · Ctrl+Delete deletes'}
+                ? t('Use ← → to navigate · Esc exits full view · F toggles full view · Delete discards · Ctrl+Delete deletes · Ctrl+scroll to zoom')
+                : t('Use ← → to navigate · F full view · Esc closes · Delete discards/restores · Ctrl+Delete deletes')}
             </p>
           </>
         }
@@ -827,7 +828,7 @@ export default function MediaDetailModal({
             <>
         <div className="source-meta-block">
           <div className="source-meta-header">
-            <span className="source-label">Source URLs</span>
+            <span className="source-label">{t('Source URLs')}</span>
             <span className="source-id" title={numbering === 'db' ? 'Database ID' : 'Source post id'}>
               #{displayNumber}
               {numbering === 'db' ? (
@@ -852,14 +853,14 @@ export default function MediaDetailModal({
           </div>
           {contentLocked ? (
             <div className="content-hide-meta-placeholder">
-              <p className="settings-hint">Source URLs are hidden until content is shown.</p>
+              <p className="settings-hint">{t('Source URLs are hidden until content is shown.')}</p>
               <button
                 type="button"
                 className="btn btn-small"
                 disabled={busy || revealing}
                 onClick={() => void revealForMedia(media)}
               >
-                Show hidden content
+                {t('Show hidden content')}
               </button>
             </div>
           ) : (
@@ -923,7 +924,7 @@ export default function MediaDetailModal({
                             {url}
                           </a>
                           {url === primaryUrl ? (
-                            <span className="source-primary">primary</span>
+                            <span className="source-primary">{t('primary')}</span>
                           ) : null}
                         </span>
                         <span className="source-url-actions">
@@ -947,7 +948,7 @@ export default function MediaDetailModal({
                               setEditUrlValue(url)
                             }}
                           >
-                            Edit
+                            {t('Edit')}
                           </button>
                           <button
                             type="button"
@@ -997,7 +998,7 @@ export default function MediaDetailModal({
                   onClick={() => setUrlAddOpen(true)}
                   aria-expanded={false}
                 >
-                  + Add URL
+                  {t('+ Add URL')}
                 </button>
               ) : (
                 <div className="source-url-add">
@@ -1026,7 +1027,7 @@ export default function MediaDetailModal({
                       setUrlAddOpen(false)
                       setNewUrl('')
                     }}
-                    aria-label="Cancel adding URL"
+                    aria-label={t('Cancel adding URL')}
                   >
                     ×
                   </button>
@@ -1043,14 +1044,14 @@ export default function MediaDetailModal({
         />
         {contentLocked ? (
           <div className="content-hide-meta-placeholder">
-            <p className="settings-hint">Tags are hidden until content is shown.</p>
+            <p className="settings-hint">{t('Tags are hidden until content is shown.')}</p>
             <button
               type="button"
               className="btn btn-small"
               disabled={busy || revealing}
               onClick={() => void revealForMedia(media)}
             >
-              Show hidden content
+              {t('Show hidden content')}
             </button>
           </div>
         ) : (
@@ -1064,33 +1065,33 @@ export default function MediaDetailModal({
           <div className="error">
             {refreshTagsMutation.error instanceof Error
               ? refreshTagsMutation.error.message
-              : 'Tag refresh failed'}
+              : t('Tag refresh failed')}
           </div>
         )}
         {rescrapeMutation.isError && (
           <div className="error">
             {rescrapeMutation.error instanceof Error
               ? rescrapeMutation.error.message
-              : 'Rescrape failed'}
+              : t('Rescrape failed')}
           </div>
         )}
         {deleteMutation.isError && (
           <div className="error">
             {deleteMutation.error instanceof Error
               ? deleteMutation.error.message
-              : 'Delete failed'}
+              : t('Delete failed')}
           </div>
         )}
         {deleteLocalFileMutation.isError && (
           <div className="error">
             {deleteLocalFileMutation.error instanceof Error
               ? deleteLocalFileMutation.error.message
-              : 'Delete from folder failed'}
+              : t('Delete from folder failed')}
           </div>
         )}
         {relatedOpen && (
           <div className="duplicate-detail">
-            <h3>Add related files</h3>
+            <h3>{t('Add related files')}</h3>
             <RelatedMediaPicker
               key={media.id}
               sourceId={media.id}
@@ -1115,7 +1116,7 @@ export default function MediaDetailModal({
                   <>
                     {identicalItems.length > 1 && (
                       <>
-                        <h4>Identical</h4>
+                        <h4>{t('Identical')}</h4>
                         <DuplicateGroupCard
                           group={{ primary_id: related.primary_id, items: identicalItems }}
                           kind="identical"
@@ -1124,7 +1125,7 @@ export default function MediaDetailModal({
                     )}
                     {similarItems.length > 1 && (
                       <>
-                        <h4>Similar</h4>
+                        <h4>{t('Similar')}</h4>
                         <DuplicateGroupCard
                           group={{ primary_id: related.primary_id, items: similarItems }}
                           kind="similar"

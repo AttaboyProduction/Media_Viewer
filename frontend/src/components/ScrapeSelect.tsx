@@ -1,3 +1,4 @@
+import { t, tf } from '../i18n'
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { registerEscapeHandler } from '../utils/escapeStack'
 
@@ -105,7 +106,7 @@ export default function ScrapeSelect({
         >
           <span className="scrape-select-trigger-main">
             <span className="scrape-select-trigger-label">
-              {selected?.label || (options.length === 0 ? emptyLabel : 'Choose…')}
+              {selected?.label || (options.length === 0 ? t(emptyLabel) : t('Choose…'))}
             </span>
             {selected?.detail ? (
               <>
@@ -123,7 +124,7 @@ export default function ScrapeSelect({
         {open && (
           <div className="scrape-select-menu" role="listbox" id={listId} aria-labelledby={`${listId}-label`}>
             {rows.length === 0 ? (
-              <div className="scrape-select-empty">{emptyLabel}</div>
+              <div className="scrape-select-empty">{t(emptyLabel)}</div>
             ) : (
               rows.map((row) =>
                 row.kind === 'group' ? (
@@ -205,12 +206,12 @@ function formatBusyCounts(counts: {
   cancelled: number
 }): string | null {
   const parts: string[] = []
-  if (counts.scraping > 0) parts.push(`${counts.scraping} scraping`)
-  else if (counts.running) parts.push('scraping')
-  if (counts.queued > 0) parts.push(`${counts.queued} queue`)
-  if (counts.skipped > 0) parts.push(`${counts.skipped} skipped`)
-  if (counts.errors > 0) parts.push(`${counts.errors} errors`)
-  if (counts.cancelled > 0) parts.push(`${counts.cancelled} cancelled`)
+  if (counts.scraping > 0) parts.push(tf('{count} scraping', { count: counts.scraping }))
+  else if (counts.running) parts.push(t('scraping'))
+  if (counts.queued > 0) parts.push(tf('{count} queue', { count: counts.queued }))
+  if (counts.skipped > 0) parts.push(tf('{count} skipped', { count: counts.skipped }))
+  if (counts.errors > 0) parts.push(tf('{count} errors', { count: counts.errors }))
+  if (counts.cancelled > 0) parts.push(tf('{count} cancelled', { count: counts.cancelled }))
   return parts.length > 0 ? parts.join(' · ') : null
 }
 

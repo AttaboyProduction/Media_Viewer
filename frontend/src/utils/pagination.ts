@@ -17,10 +17,16 @@ export function parseGoToPage(raw: string, totalPages: number): number | null {
   return clampPaginationPage(n, totalPages)
 }
 
+import { tf } from '../i18n'
+
 export function paginationItemCount(
   shown: number,
   total: number,
   noun = 'items',
 ): string {
-  return `${Math.max(0, shown)} out of ${Math.max(0, total)} ${noun}`
+  return tf('{shown} out of {total} {noun}', {
+    shown: Math.max(0, shown),
+    total: Math.max(0, total),
+    noun,
+  })
 }

@@ -1,3 +1,4 @@
+import { t } from '../i18n'
 import { useEffect, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { aliasTagsBatch } from '../api/client'
@@ -42,13 +43,13 @@ export default function AliasLinkForm({ tags, lockedCanonicalId }: AliasLinkForm
 
   return (
     <>
-      <FormField label="Alternate tag names">
+      <FormField label={t('Alternate tag names')}>
         <SearchableTagMultiSelect
           tags={tags}
           selectedIds={aliasSelectedIds}
           onChange={setAliasSelectedIds}
           excludeIds={canonicalExclude}
-          searchPlaceholder="Search alternate tags..."
+          searchPlaceholder={t('Search alternate tags...')}
           expandedMaxHeight="min(40rem, 45vh)"
         />
       </FormField>

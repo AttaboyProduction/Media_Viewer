@@ -1,3 +1,4 @@
+import { t, tf, translateGroupLabel } from '../i18n'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import {
@@ -151,12 +152,12 @@ function UrlFilterField({
         rows={Math.min(8, Math.max(3, urlCount || 3))}
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        placeholder={'https://…/post/123\nhttps://…/post/456\n(one URL per line)'}
+        placeholder={'https://…/post/123\nhttps://…/post/456\n' + t('(one URL per line)')}
         spellCheck={false}
       />
       {urlCount > 0 && (
         <span className="settings-hint">
-          {urlCount} URL{urlCount === 1 ? '' : 's'} to scrape
+          {tf('{count} URL(s) to scrape', { count: urlCount })}
         </span>
       )}
     </div>
@@ -253,15 +254,14 @@ export default function ScrapePanel({ onFinished }: { onFinished: () => void }) 
     const count = missing.length
     void (async () => {
       const ok = await confirm({
-        title: `Could not find ${count} file${count === 1 ? '' : 's'}`,
-        message:
-          `Sync could not find ${count} linked media file${count === 1 ? '' : 's'} on disk that ${
-            count === 1 ? 'is' : 'are'
-          } still in the library under these folders.\n\n` +
-          'Delete them from the app? The files are already gone from the folders.',
+        title: tf('Could not find {count} file(s)', { count }),
+        message: tf(
+          'Sync could not find {count} linked media file(s) on disk that are still in the library under these folders.\n\nDelete them from the app? The files are already gone from the folders.',
+          { count },
+        ),
         detailLines: missing.map((item) => item.path),
-        confirmLabel: 'Delete from app',
-        cancelLabel: 'Keep in library',
+        confirmLabel: t('Delete from app'),
+        cancelLabel: t('Keep in library'),
         danger: true,
       })
       try {
@@ -275,7 +275,7 @@ export default function ScrapePanel({ onFinished }: { onFinished: () => void }) 
         const next = await ackMissingLinkedFiles()
         queryClient.setQueryData(['scrape-status'], next)
       } catch (err) {
-        setError(err instanceof Error ? err.message : 'Failed to update missing linked files')
+        setError(err instanceof Error ? err.message : t('Failed to update missing linked files'))
         missingPromptKeyRef.current = null
       }
     })()
@@ -512,33 +512,33 @@ export default function ScrapePanel({ onFinished }: { onFinished: () => void }) 
         })
         queryClient.setQueryData(['scrape-status'], next)
       } catch (err) {
-        setError(err instanceof Error ? err.message : 'Failed to start scrape')
+        setError(err instanceof Error ? err.message : t('Failed to start scrape'))
       }
       return
     }
     if (panelKey !== formSourceKey) {
-      setError('Choose this source in the Source field above to run it.')
+      setError(t('Choose this source in the Source field above to run it.'))
       return
     }
     if (isLocalSource) {
       if (!localPaths.length) {
-        setError('Add at least one folder or file before running.')
+        setError(t('Add at least one folder or file before running.'))
         return
       }
       try {
         await startLocalImport(localPaths, localRecursive)
       } catch (err) {
-        setError(err instanceof Error ? err.message : 'Failed to start local import')
+        setError(err instanceof Error ? err.message : t('Failed to start local import'))
       }
       return
     }
     if (!session?.selected_site_id || !session.selected_scraper_id) {
-      setError('Choose a site and scraper before running.')
+      setError(t('Choose a site and scraper before running.'))
       return
     }
     const panel = panelsByKey.get(panelKey)
     if (!filtersHaveWork(rows, excludeTags) && !panelHasRetryableWork(panel)) {
-      setError(SCRAPE_NEED_FILTERS_MSG)
+      setError(t(SCRAPE_NEED_FILTERS_MSG))
       return
     }
     try {
@@ -556,7 +556,7 @@ export default function ScrapePanel({ onFinished }: { onFinished: () => void }) 
       })
       queryClient.setQueryData(['scrape-status'], next)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to start scrape')
+      setError(err instanceof Error ? err.message : t('Failed to start scrape'))
     }
   }
 
@@ -564,15 +564,15 @@ export default function ScrapePanel({ onFinished }: { onFinished: () => void }) 
     setError(null)
     ensureScrapeNotificationPermission()
     if (panelKey !== formSourceKey) {
-      setError('Choose this source in the Source field above to find URLs.')
+      setError(t('Choose this source in the Source field above to find URLs.'))
       return
     }
     if (!session?.selected_site_id || !session.selected_scraper_id) {
-      setError('Choose a site and scraper before finding URLs.')
+      setError(t('Choose a site and scraper before finding URLs.'))
       return
     }
     if (!filtersHaveWork(rows, excludeTags)) {
-      setError(SCRAPE_FIND_FILTERS_MSG)
+      setError(t(SCRAPE_FIND_FILTERS_MSG))
       return
     }
     try {
@@ -589,7 +589,7 @@ export default function ScrapePanel({ onFinished }: { onFinished: () => void }) 
       })
       queryClient.setQueryData(['scrape-status'], next)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to find URLs')
+      setError(err instanceof Error ? err.message : t('Failed to find URLs'))
     }
   }
 
@@ -605,26 +605,26 @@ export default function ScrapePanel({ onFinished }: { onFinished: () => void }) 
   ) => {
     const listName =
       which === 'queue'
-        ? 'Queue to scrape'
+        ? t('Queue to scrape')
         : which === 'skipped'
-          ? 'Skipped'
+          ? t('Skipped')
           : which === 'errors'
-            ? 'Errors'
+            ? t('Errors')
             : which === 'cancelled'
-              ? 'Cancelled'
+              ? t('Cancelled')
               : null
     const reasonSuffix =
       skipReason && which === 'skipped' ? ` — ${scrapeSkipReasonLabel(skipReason)}` : ''
     const ok = await confirm({
       title: listName
-        ? `Clear ${panel.label} ${listName}${reasonSuffix}?`
-        : `Clear ${panel.label} queues?`,
+        ? tf('Clear {source} {list}{reason}?', { source: panel.label, list: listName, reason: reasonSuffix })
+        : tf('Clear {source} queues?', { source: panel.label }),
       message: listName
         ? skipReason && which === 'skipped'
-          ? `Remove only ${panel.label}'s Skipped files marked "${scrapeSkipReasonLabel(skipReason)}"? Other skip reasons and lists stay.`
-          : `Remove everything from ${panel.label}'s ${listName}? The other lists, downloaded files, and other sources stay.`
-        : `Remove everything from ${panel.label}'s Queue to scrape, Skipped, Errors, and Cancelled? Downloaded files, the Downloaded list, and other sources stay.`,
-      confirmLabel: listName ? 'Clear' : 'Clear queues',
+          ? tf("Remove only {source}'s Skipped files marked \"{reason}\"? Other skip reasons and lists stay.", { source: panel.label, reason: scrapeSkipReasonLabel(skipReason) })
+          : tf("Remove everything from {source}'s {list}? The other lists, downloaded files, and other sources stay.", { source: panel.label, list: listName })
+        : tf("Remove everything from {source}'s Queue to scrape, Skipped, Errors, and Cancelled? Downloaded files, the Downloaded list, and other sources stay.", { source: panel.label }),
+      confirmLabel: listName ? t('Clear') : t('Clear queues'),
       danger: true,
     })
     if (!ok) return
@@ -633,7 +633,7 @@ export default function ScrapePanel({ onFinished }: { onFinished: () => void }) 
       const next = await clearScrapeQueues(panel.key, which, skipReason)
       queryClient.setQueryData(['scrape-status'], next)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to clear queues')
+      setError(err instanceof Error ? err.message : t('Failed to clear queues'))
     }
   }
 
@@ -641,12 +641,12 @@ export default function ScrapePanel({ onFinished }: { onFinished: () => void }) 
     setError(null)
     ensureScrapeNotificationPermission()
     if (panel.key !== 'unsupported' && panel.key !== formSourceKey) {
-      setError('Choose this source in the Source field above to run the queue.')
+      setError(t('Choose this source in the Source field above to run the queue.'))
       return
     }
     if (panel.key !== 'unsupported' && panel.key !== 'local') {
       if (!session?.selected_site_id || !session.selected_scraper_id) {
-        setError('Choose a site and scraper before running.')
+        setError(t('Choose a site and scraper before running.'))
         return
       }
     }
@@ -654,7 +654,7 @@ export default function ScrapePanel({ onFinished }: { onFinished: () => void }) 
       const next = await runScrapeQueue(panel.key)
       queryClient.setQueryData(['scrape-status'], next)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to run the queue')
+      setError(err instanceof Error ? err.message : t('Failed to run the queue'))
     }
   }
 
@@ -668,7 +668,7 @@ export default function ScrapePanel({ onFinished }: { onFinished: () => void }) 
       const next = await retryScrapeSkipped(panel.key, which, skipReason)
       queryClient.setQueryData(['scrape-status'], next)
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to retry files')
+      setError(err instanceof Error ? err.message : t('Failed to retry files'))
     }
   }
 
@@ -694,7 +694,7 @@ export default function ScrapePanel({ onFinished }: { onFinished: () => void }) 
     isFormSource: boolean,
   ): { canRun: boolean; title: string } => {
     if (status?.running) {
-      return { canRun: false, title: `Wait for the running ${runningLabel} job, or press Stop` }
+      return { canRun: false, title: tf('Wait for the running {job} job, or press Stop', { job: runningLabel ?? '' }) }
     }
     if (panel.key === 'unsupported') {
       const waiting =
@@ -702,20 +702,20 @@ export default function ScrapePanel({ onFinished }: { onFinished: () => void }) 
         panel.skipped_items.length +
         (panel.error_items?.length ?? 0)
       return waiting > 0
-        ? { canRun: true, title: 'Retry the queued and skipped files' }
-        : { canRun: false, title: 'Nothing is queued or skipped for Unsupported' }
+        ? { canRun: true, title: t('Retry the queued and skipped files') }
+        : { canRun: false, title: t('Nothing is queued or skipped for Unsupported') }
     }
     if (!isFormSource) {
-      return { canRun: false, title: `Choose ${panel.label} as the Source above to run it` }
+      return { canRun: false, title: tf('Choose {source} as the Source above to run it', { source: panel.label }) }
     }
     if (isLocalSource) {
       return localPaths.length > 0
-        ? { canRun: true, title: 'Import the chosen folders and files' }
-        : { canRun: false, title: 'Add a folder or file first' }
+        ? { canRun: true, title: t('Import the chosen folders and files') }
+        : { canRun: false, title: t('Add a folder or file first') }
     }
     return session?.selected_site_id && session.selected_scraper_id
-      ? { canRun: true, title: `Run ${panel.label} with the filters above` }
-      : { canRun: false, title: 'Choose a site and scraper first' }
+      ? { canRun: true, title: tf('Run {source} with the filters above', { source: panel.label }) }
+      : { canRun: false, title: t('Choose a site and scraper first') }
   }
 
   const panelEnqueueGate = (
@@ -728,22 +728,21 @@ export default function ScrapePanel({ onFinished }: { onFinished: () => void }) 
     if (status?.running) {
       return {
         canEnqueue: false,
-        title: `Wait for the running ${runningLabel} job, or press Stop`,
+        title: tf('Wait for the running {job} job, or press Stop', { job: runningLabel ?? '' }),
       }
     }
     if (!isFormSource) {
       return {
         canEnqueue: false,
-        title: `Choose ${panel.label} as the Source above to find URLs`,
+        title: tf('Choose {source} as the Source above to find URLs', { source: panel.label }),
       }
     }
     return session?.selected_site_id && session.selected_scraper_id
       ? {
           canEnqueue: true,
-          title:
-            'Walk the gallery with the filters above and fill Queue to scrape without downloading',
+          title: t('Walk the gallery with the filters above and fill Queue to scrape without downloading'),
         }
-      : { canEnqueue: false, title: 'Choose a site and scraper first' }
+      : { canEnqueue: false, title: t('Choose a site and scraper first') }
   }
 
   const visiblePanels = panels.filter((panel) => {
@@ -761,7 +760,7 @@ export default function ScrapePanel({ onFinished }: { onFinished: () => void }) 
     <>
     <div className="panel">
       <div className="scrape-panel-header">
-        <h2>Scrape</h2>
+        <h2>{t('Scrape')}</h2>
         {selectedSource && (
           <span
             className="scrape-site-badge"
@@ -775,7 +774,7 @@ export default function ScrapePanel({ onFinished }: { onFinished: () => void }) 
       <div className="scrape-source">
         <div className="scrape-source-row">
           <ScrapeSelect
-            label="Source"
+            label={t('Source')}
             value={session?.selected_source_id ?? session?.available_sources[0]?.id ?? ''}
             options={sourceOptions}
             disabled={
@@ -784,7 +783,7 @@ export default function ScrapePanel({ onFinished }: { onFinished: () => void }) 
               status?.running ||
               sourceOptions.length === 0
             }
-            emptyLabel="Loading sources…"
+            emptyLabel={t('Loading sources…')}
             onChange={selectSource}
             hint={
               selectedSource?.kind === 'site' && selectedSource.base_url ? (
@@ -798,17 +797,17 @@ export default function ScrapePanel({ onFinished }: { onFinished: () => void }) 
                 </a>
               ) : selectedSource?.kind === 'local' ? (
                 <span className="scrape-source-hint">
-                  Link folders or files from this PC (no copy into the app)
+                  {t('Link folders or files from this PC (no copy into the app)')}
                 </span>
               ) : (
-                <span className="scrape-source-hint">Loading sources…</span>
+<span className="scrape-source-hint">{t('Loading sources…')}</span>
               )
             }
           />
 
           {!isLocalSource && scraperOptions.length > 0 && (
             <ScrapeSelect
-              label="Scraper"
+              label={t('Scraper')}
               value={session?.selected_scraper_id ?? ''}
               options={scraperOptions}
               disabled={
@@ -817,11 +816,11 @@ export default function ScrapePanel({ onFinished }: { onFinished: () => void }) 
                 status?.running ||
                 scraperOptions.length === 0
               }
-              emptyLabel="No scrapers installed"
+              emptyLabel={t('No scrapers installed')}
               onChange={selectScraper}
               hint={
                 <span className="scrape-source-hint">
-                  {selectedScraper?.description || 'How media is downloaded from this site'}
+                  {selectedScraper ? translateGroupLabel(selectedScraper.description) : t('How media is downloaded from this site')}
                 </span>
               }
             />
@@ -829,17 +828,14 @@ export default function ScrapePanel({ onFinished }: { onFinished: () => void }) 
         </div>
         {selectedSource?.requires_api_auth && !selectedSource.api_auth_configured && (
           <p className="settings-hint scrape-api-auth-hint" role="status">
-            {selectedSource.name} needs an API User ID and API key. Set them in Settings → Other →
-            Scrape → Source API credentials.
+            {tf('{site} needs an API User ID and API key. Set them in Settings → Other → Scrape → Source API credentials.', { site: selectedSource.name })}
           </p>
         )}
         {(installedSiteCount === 0 || projectAdapters.length > 0) && (
           <div className="scrape-adapters">
             {installedSiteCount === 0 && (
               <p className="scrape-source-hint">
-                No site adapters installed. Local import works as-is. Use Install for a package under
-                the project <code>adapters/</code> folder, or Load to pick that folder (or another
-                path) and install every package inside.
+                {t('No site adapters installed. Local import works as-is. Use Install for a package under the project adapters/ folder, or Load to pick that folder (or another path) and install every package inside.')}
               </p>
             )}
             <div className="scrape-adapter-actions">
@@ -850,18 +846,18 @@ export default function ScrapePanel({ onFinished }: { onFinished: () => void }) 
                   className="btn btn-small"
                   disabled={adapterMutation.isPending || status?.running}
                   onClick={() => adapterMutation.mutate({ from_project: pkg.id })}
-                  title={`Copy adapters/${pkg.id} into data/adapters/`}
+                  title={tf('Copy adapters/{id} into data/adapters/', { id: pkg.id })}
                 >
                   {installedAdapterIds.has(pkg.id)
-                    ? `Reinstall ${pkg.site_names[0] || pkg.id}`
-                    : `Install ${pkg.site_names[0] || pkg.id}`}
+                    ? tf('Reinstall {name}', { name: pkg.site_names[0] || pkg.id })
+                    : tf('Install {name}', { name: pkg.site_names[0] || pkg.id })}
                 </button>
               ))}
               <button
                 type="button"
                 className="btn btn-small"
                 disabled={adapterMutation.isPending || status?.running}
-                title="Opens in project adapters/; pick the whole folder to install all packages, or one package folder"
+                title={t('Opens in project adapters/; pick the whole folder to install all packages, or one package folder')}
                 onClick={async () => {
                   try {
                     const { path } = await pickAdapterFolder()
@@ -872,7 +868,7 @@ export default function ScrapePanel({ onFinished }: { onFinished: () => void }) 
                   }
                 }}
               >
-                Load adapters folder…
+                {t('Load adapters folder…')}
               </button>
             </div>
           </div>
@@ -892,11 +888,11 @@ export default function ScrapePanel({ onFinished }: { onFinished: () => void }) 
                   const result = await pickLocalImportFolder()
                   addLocalFolders(result.paths)
                 } catch (err) {
-                  setError(err instanceof Error ? err.message : 'Folder picker failed')
+                  setError(err instanceof Error ? err.message : t('Folder picker failed'))
                 }
               }}
             >
-              Add folder…
+              {t('Add folder…')}
             </button>
             <button
               type="button"
@@ -908,11 +904,11 @@ export default function ScrapePanel({ onFinished }: { onFinished: () => void }) 
                   const result = await pickLocalImportFiles()
                   addLocalFiles(result.paths)
                 } catch (err) {
-                  setError(err instanceof Error ? err.message : 'File picker failed')
+                  setError(err instanceof Error ? err.message : t('File picker failed'))
                 }
               }}
             >
-              Add files…
+              {t('Add files…')}
             </button>
             <button
               type="button"
@@ -920,19 +916,19 @@ export default function ScrapePanel({ onFinished }: { onFinished: () => void }) 
               disabled={!canSyncFolders}
               title={
                 localFolders.length
-                  ? 'Re-scan saved folders for new media and check for files removed from disk'
-                  : 'Add a folder first'
+                  ? t('Re-scan saved folders for new media and check for files removed from disk')
+                  : t('Add a folder first')
               }
               onClick={async () => {
                 setError(null)
                 try {
                   await startLocalImport(localFolders, localRecursive)
                 } catch (err) {
-                  setError(err instanceof Error ? err.message : 'Failed to sync folders')
+                  setError(err instanceof Error ? err.message : t('Failed to sync folders'))
                 }
               }}
             >
-              Sync folders
+              {t('Sync folders')}
             </button>
             <label className="scrape-local-recursive">
               <input
@@ -941,10 +937,10 @@ export default function ScrapePanel({ onFinished }: { onFinished: () => void }) 
                 disabled={Boolean(status?.running)}
                 onChange={(e) => setRecursiveAndPersist(e.target.checked)}
               />{' '}
-              Include subfolders
+              {t('Include subfolders')}
             </label>
             <label className="scrape-local-storage">
-              Store files
+              {t('Store files')}
               <select
                 value={appSettings?.local_import_storage ?? 'link'}
                 disabled={Boolean(status?.running) || !appSettings}
@@ -958,15 +954,15 @@ export default function ScrapePanel({ onFinished }: { onFinished: () => void }) 
                   })
                 }}
               >
-                <option value="link">In the original folder</option>
-                <option value="copy">Copy into the app folder</option>
+                <option value="link">{t('In the original folder')}</option>
+                <option value="copy">{t('Copy into the app folder')}</option>
               </select>
             </label>
           </div>
           {localFolders.length > 0 ? (
             <div className="scrape-local-section">
               <div className="scrape-local-section-label">
-                Folders ({localFolders.length}) — kept for Sync
+                {tf('Folders ({count}) — kept for Sync', { count: localFolders.length })}
               </div>
               <ul className="scrape-local-path-list">
                 {localFolders.map((path) => (
@@ -976,8 +972,8 @@ export default function ScrapePanel({ onFinished }: { onFinished: () => void }) 
                       className="btn btn-small scrape-local-remove"
                       disabled={Boolean(status?.running)}
                       onClick={() => removeLocalFolder(path)}
-                      title="Remove folder"
-                      aria-label={`Remove folder ${path}`}
+                      title={t('Remove folder')}
+                      aria-label={tf('Remove folder {path}', { path })}
                     >
                       🗑️
                     </button>
@@ -990,12 +986,12 @@ export default function ScrapePanel({ onFinished }: { onFinished: () => void }) 
             </div>
           ) : (
             <p className="settings-hint">
-              Add folders to remember them here. Sync re-scans those folders for new media.
+              {t('Add folders to remember them here. Sync re-scans those folders for new media.')}
             </p>
           )}
           {localFiles.length > 0 && (
             <div className="scrape-local-section">
-              <div className="scrape-local-section-label">Files ({localFiles.length})</div>
+              <div className="scrape-local-section-label">{tf('Files ({count})', { count: localFiles.length })}</div>
               <ul className="scrape-local-path-list">
                 {localFiles.map((path) => (
                   <li key={path}>
@@ -1004,8 +1000,8 @@ export default function ScrapePanel({ onFinished }: { onFinished: () => void }) 
                       className="btn btn-small scrape-local-remove"
                       disabled={Boolean(status?.running)}
                       onClick={() => removeLocalFile(path)}
-                      title="Remove file"
-                      aria-label={`Remove file ${path}`}
+                      title={t('Remove file')}
+                      aria-label={tf('Remove file {path}', { path })}
                     >
                       🗑️
                     </button>
@@ -1021,31 +1017,31 @@ export default function ScrapePanel({ onFinished }: { onFinished: () => void }) 
       ) : (
         <>
       <div className="scrape-tag-mode">
-        <span className="scrape-tag-mode-label">Filters</span>
-        <div className="scrape-tag-mode-toggle" role="group" aria-label="How multiple tag rows combine">
+        <span className="scrape-tag-mode-label">{t('Filters')}</span>
+        <div className="scrape-tag-mode-toggle" role="group" aria-label={t('How multiple tag rows combine')}>
           <button
             type="button"
             className={`btn btn-small${tagMode === 'and' ? ' active' : ''}`}
             onClick={() => setTagMode('and')}
           >
-            AND
+            {t('AND')}
           </button>
           <button
             type="button"
             className={`btn btn-small${tagMode === 'or' ? ' active' : ''}`}
             onClick={() => setTagMode('or')}
           >
-            OR
+            {t('OR')}
           </button>
         </div>
         <span className="scrape-tag-mode-hint">
           {tagRowCount < 2
-            ? 'Add tag, URL, date, or media-type rows. AND / OR applies when you have multiple tag rows.'
+            ? t('Add tag, URL, date, or media-type rows. AND / OR applies when you have multiple tag rows.')
             : tagMode === 'and'
-              ? 'Every tag row must match; URL, date, and media-type filters still apply.'
-              : 'A post may match any tag row; URL, date, and media-type filters still apply.'}
+              ? t('Every tag row must match; URL, date, and media-type filters still apply.')
+              : t('A post may match any tag row; URL, date, and media-type filters still apply.')}
           {' '}
-          Tags — or / Tags — and control tags inside each row.
+          {t('Tags — or / Tags — and control tags inside each row.')}
         </span>
       </div>
       <div className="filter-builder">
@@ -1088,14 +1084,14 @@ export default function ScrapePanel({ onFinished }: { onFinished: () => void }) 
                   value="date_range"
                   disabled={usedUnique.has('date_range') && row.type !== 'date_range'}
                 >
-                  Date &amp; time
+                  {t('Date & time')}
                 </option>
                 <option value="url">URL</option>
                 <option
                   value="media_type"
                   disabled={usedUnique.has('media_type') && row.type !== 'media_type'}
                 >
-                  Media type
+                  {t('Media type')}
                 </option>
               </select>
             )}
@@ -1107,10 +1103,10 @@ export default function ScrapePanel({ onFinished }: { onFinished: () => void }) 
             )}
             {row.type === 'media_type' && (
               <select value={row.value} onChange={(e) => updateRow(row.id, { value: e.target.value })}>
-                <option value="">All</option>
-                <option value="image">Images</option>
-                <option value="gif">GIFs</option>
-                <option value="video">Videos</option>
+                <option value="">{t('All')}</option>
+                <option value="image">{t('Images')}</option>
+                <option value="gif">{t('GIFs')}</option>
+                <option value="video">{t('Videos')}</option>
               </select>
             )}
             {row.type === 'date_range' && (
@@ -1120,7 +1116,7 @@ export default function ScrapePanel({ onFinished }: { onFinished: () => void }) 
                   className="scrape-datetime-input"
                   value={row.dateFrom}
                   onChange={(e) => updateRow(row.id, { dateFrom: e.target.value })}
-                  title="From (local date and time; leave empty for open start)"
+                  title={t('From (local date and time; leave empty for open start)')}
                 />
                 <span className="filter-and">..</span>
                 <input
@@ -1128,23 +1124,23 @@ export default function ScrapePanel({ onFinished }: { onFinished: () => void }) 
                   className="scrape-datetime-input"
                   value={row.dateTo}
                   onChange={(e) => updateRow(row.id, { dateTo: e.target.value })}
-                  title="To (local date and time; leave empty for open end)"
+                  title={t('To (local date and time; leave empty for open end)')}
                 />
               </>
             )}
             {!isTagFilterType(row.type) && (
               <button type="button" className="btn" onClick={() => removeRow(row.id)}>
-                Remove
+                {t('Remove')}
               </button>
             )}
           </div>
         ))}
         <div className="filter-add-row">
           <button type="button" className="btn btn-add" onClick={() => addRow('tag_or')}>
-            + Tags — or
+            {t('+ Tags — or')}
           </button>
           <button type="button" className="btn btn-add" onClick={() => addRow('tag_and')}>
-            + Tags — and
+            {t('+ Tags — and')}
           </button>
           <button type="button" className="btn btn-add" onClick={() => addRow('url')}>
             + URL
@@ -1155,7 +1151,7 @@ export default function ScrapePanel({ onFinished }: { onFinished: () => void }) 
             onClick={() => addRow('date_range')}
             disabled={usedUnique.has('date_range')}
           >
-            + Date &amp; time
+            {t('+ Date & time')}
           </button>
           <button
             type="button"
@@ -1163,21 +1159,21 @@ export default function ScrapePanel({ onFinished }: { onFinished: () => void }) 
             onClick={() => addRow('media_type')}
             disabled={usedUnique.has('media_type')}
           >
-            + Media type
+            {t('+ Media type')}
           </button>
         </div>
       </div>
 
       <div className="filters scrape-filters">
         <label>
-          Sort{' '}
+          {t('Sort')}{' '}
           <select value={sort} onChange={(e) => setSort(e.target.value as 'date_desc' | 'date_asc')}>
-            <option value="date_desc">Date desc (newest first)</option>
-            <option value="date_asc">Date asc (oldest first)</option>
+            <option value="date_desc">{t('Date desc (newest first)')}</option>
+            <option value="date_asc">{t('Date asc (oldest first)')}</option>
           </select>
         </label>
         <label>
-          Limit{' '}
+          {t('Limit')}{' '}
           <input
             type="number"
             min={0}
@@ -1187,15 +1183,15 @@ export default function ScrapePanel({ onFinished }: { onFinished: () => void }) 
             disabled={hasUrlFilters}
             title={
               hasUrlFilters
-                ? 'Download limit does not apply when scraping by URL'
-                : 'Stop after this many successful downloads (skips do not count; 0 = no limit)'
+                ? t('Download limit does not apply when scraping by URL')
+                : t('Stop after this many successful downloads (skips do not count; 0 = no limit)')
             }
           />
           {hasUrlFilters ? (
-            <span className="settings-hint"> (not used for URL scrapes)</span>
+            <span className="settings-hint"> {t('(not used for URL scrapes)')}</span>
           ) : null}
         </label>
-        <label title="Do not download a new post when it is identical to a file already in the library. Tags and the URL are added to the kept file.">
+        <label title={t('Do not download a new post when it is identical to a file already in the library. Tags and the URL are added to the kept file.')}>
           <input
             type="checkbox"
             checked={appSettings?.scrape_skip_identical ?? false}
@@ -1208,12 +1204,12 @@ export default function ScrapePanel({ onFinished }: { onFinished: () => void }) 
               })
             }}
           />{' '}
-          Skip identical
+          {t('Skip identical')}
         </label>
       </div>
 
       <div className="scrape-exclude-tags">
-        <span className="scrape-exclude-tags-label">Exclude tags</span>
+        <span className="scrape-exclude-tags-label">{t('Exclude tags')}</span>
         <ExcludeTagsPicker value={excludeTags} onChange={setExcludeTags} chipsOnlyWhileSearching />
       </div>
         </>
@@ -1238,7 +1234,7 @@ export default function ScrapePanel({ onFinished }: { onFinished: () => void }) 
                 runningLabel={runningLabel}
                 canRun={gate.canRun}
                 runTitle={gate.title}
-                runLabel={panel.key === 'local' ? 'Run import' : 'Run scrape'}
+                runLabel={panel.key === 'local' ? t('Run import') : t('Run scrape')}
                 onRun={() => void start(panel.key)}
                 canEnqueue={enqueueGate.canEnqueue}
                 enqueueTitle={enqueueGate.title}
