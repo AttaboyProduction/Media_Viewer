@@ -14,7 +14,7 @@ from backend.app.api import scrape as scrape_api
 from backend.app.config import settings
 from backend.app.schemas import ScrapeFilterIn, ScrapeRunRequest
 from backend.app.services import scrape_leftovers, scrape_panels
-from backend.scraper import pipeline
+from backend.scraper import pipeline, sites
 from backend.scraper.job import ScrapeJob
 from backend.scraper.pipeline import SkippedItem
 
@@ -1408,3 +1408,66 @@ class ScrapeLeftoverTests(unittest.TestCase):
         out = scrape_api._status_out()
         self.assertEqual(self._panel(out, "site_a").downloaded, 3)
         self.assertEqual(self._panel(out, "unsupported").total, 1)
+
+    def test_unsupported_run_with_url_filters_queues_direct_downloads(self) -> None:
+        status = pipeline.scrape_status
+        urls = ["https://cdn.example/a.jpg", "https://cdn.example/b.jpg"]
+        with (
+            patch.object(scrape_api.threading, "Thread"),
+            patch.object(pipeline, "_hold_download_slot") as hold,
+        ):
+            scrape_api.start_scrape_run(
+                ScrapeRunRequest(
+                    filters=[ScrapeFilterIn(type="url", value="\n".join(urls))],
+                    limit=0,
+                    source_key="unsupported",
+                ),
+                include_leftovers=True,
+            )
+        self.assertEqual(scrape_leftovers.queue_urls("unsupported"), urls)
+        self.assertEqual(status.source_key, "unsupported")
+        self.assertTrue(status.running)
+        self.assertEqual(status.total, 2)
+        self.assertEqual(
+            [call.args[0] for call in hold.call_args_list],
+            urls,
+        )
+
+    def test_unsupported_run_without_urls_retries_stored_leftovers(self) -> None:
+        url = "https://cdn.example/kept.jpg"
+        scrape_leftovers.add_queue([url], source="unsupported")
+        with (
+            patch.object(scrape_api.threading, "Thread"),
+            patch.object(pipeline, "_claim_remote_download", return_value="started") as claim,
+        ):
+            scrape_api.start_scrape_run(
+                ScrapeRunRequest(filters=[], limit=0, source_key="unsupported"),
+                include_leftovers=True,
+            )
+        claim.assert_called_once_with(url)
+
+    def test_unsupported_run_rejects_non_http_urls(self) -> None:
+        with self.assertRaises(HTTPException) as ctx:
+            scrape_api.start_scrape_run(
+                ScrapeRunRequest(
+                    filters=[ScrapeFilterIn(type="url", value="ftp://cdn.example/a.jpg")],
+                    limit=0,
+                    source_key="unsupported",
+                ),
+                include_leftovers=True,
+            )
+        self.assertEqual(ctx.exception.status_code, 400)
+        self.assertIn("http(s)", str(ctx.exception.detail))
+
+    def test_unsupported_source_is_selectable_and_persists(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "session_settings.json"
+            with patch.object(sites, "_settings_path", return_value=path):
+                sites.save_session_settings({"selected_source_id": sites.SOURCE_UNSUPPORTED})
+                data = sites.load_session_settings()
+        self.assertEqual(data["selected_source_id"], sites.SOURCE_UNSUPPORTED)
+        self.assertIsNone(data["selected_site_id"])
+        self.assertIsNone(data["selected_scraper_id"])
+        names = [source["id"] for source in sites.list_known_sources()]
+        self.assertIn(sites.SOURCE_UNSUPPORTED, names)
+        self.assertEqual(names[-1], sites.SOURCE_UNSUPPORTED)

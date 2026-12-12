@@ -421,6 +421,42 @@ def install_adapter_from_project(adapter_id: str) -> str:
     return install_adapter_from_dir(src)
 
 
+def sync_adapters_from_project() -> list[str]:
+    """Install project adapters/ packages into data/adapters/ when out of date.
+
+    Only copies a package whose installed manifest differs (missing, stale, or
+    changed in the project), leaving untouched installs and their secrets alone.
+    Returns the ids that were (re)installed.
+    """
+    root = project_adapters_dir()
+    if not root.is_dir():
+        return []
+    updated: list[str] = []
+    for package in sorted(root.iterdir(), key=lambda p: p.name.lower()):
+        if not package.is_dir() or not (package / MANIFEST_NAME).is_file():
+            continue
+        try:
+            raw = _read_manifest(package / MANIFEST_NAME)
+            parsed = parse_adapter_manifest(raw or {}, folder_id=package.name)
+        except OSError:
+            continue
+        if not parsed or parsed.get("template"):
+            continue
+        aid = parsed["id"]
+        dest_manifest = installed_adapters_dir() / aid / MANIFEST_NAME
+        if dest_manifest.is_file():
+            try:
+                current = parse_adapter_manifest(
+                    _read_manifest(dest_manifest) or {}, folder_id=aid
+                )
+            except OSError:
+                current = None
+            if current and current == parsed:
+                continue
+        updated.append(install_adapter_from_dir(package))
+    return updated
+
+
 def install_adapters_from_path(src: Path) -> list[str]:
     """Install one package (folder with adapter.json) or every package under a parent folder.
 

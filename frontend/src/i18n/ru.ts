@@ -512,8 +512,9 @@ export const RU_TRANSLATIONS: Record<string, string> = {
   'Failed to retry files': 'Не удалось повторить файлы',
   'Wait for the running {job} job, or press Stop': 'Дождитесь задания {job} или нажмите «Остановить»',
   'Retry the queued and skipped files': 'Повторить файлы из очереди и пропущенные',
-  'Nothing is queued or skipped for Unsupported': 'Для «Неподдерживаемых» нет очереди или пропущенных',
-  'Choose {source} as the Source above to run it': 'Выберите {source} как источник выше, чтобы запустить',
+  'Local': 'Локально',
+  'Unsupported': 'Неподдерживаемые',
+  'Nothing is queued or skipped for Unsupported': 'Для «Неподдерживаемых» нет очереди или пропущенных',  'Choose {source} as the Source above to run it': 'Выберите {source} как источник выше, чтобы запустить',
   'Import the chosen folders and files': 'Импортировать выбранные папки и файлы',
   'Add a folder or file first': 'Сначала добавьте папку или файл',
   'Run {source} with the filters above': 'Запустить {source} с фильтрами выше',
@@ -524,6 +525,11 @@ export const RU_TRANSLATIONS: Record<string, string> = {
   'Loading sources…': 'Загрузка источников…',
   'Link folders or files from this PC (no copy into the app)':
     'Подключить папки или файлы с этого компьютера (без копирования в приложение)',
+  'Paste direct picture URLs; Run downloads them like the extension does':
+    'Вставьте прямые ссылки на картинки; «Запустить» скачает их, как это делает расширение',
+  'Direct picture URLs — one per line. Run downloads them now; nothing else applies.':
+    'Прямые ссылки на картинки — по одной в строке. «Запустить» скачает их сейчас; остальное не применяется.',
+  'Download the pasted picture URLs now': 'Скачать вставленные ссылки на картинки сейчас',
   'No scrapers installed': 'Скраперы не установлены',
   'How media is downloaded from this site': 'Как файлы скачиваются с этого сайта',
   '{site} needs an API User ID and API key. Set them in Settings → Other → Scrape → Source API credentials.':

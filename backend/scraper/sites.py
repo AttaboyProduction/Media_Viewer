@@ -23,8 +23,10 @@ from backend.scraper.adapter_loader import load_catalog_from_installed
 KNOWN_SITES: dict[str, dict[str, Any]] = {}
 KNOWN_SCRAPERS: dict[str, dict[str, Any]] = {}
 
-# selected_source_id: a known site id, or "local" for PC folder/file import.
+# selected_source_id: a known site id, "local" for PC folder/file import, or
+# "unsupported" for direct picture URLs the adapters do not know.
 SOURCE_LOCAL = "local"
+SOURCE_UNSUPPORTED = "unsupported"
 
 _DEFAULTS: dict[str, Any] = {
     "selected_source_id": SOURCE_LOCAL,
@@ -109,6 +111,10 @@ def _normalize_settings(data: dict) -> dict:
     merged["local_import_recursive"] = bool(recursive) if recursive is not None else True
 
     if not KNOWN_SITES:
+        source = data.get("selected_source_id", SOURCE_LOCAL)
+        if source == SOURCE_UNSUPPORTED:
+            merged["selected_source_id"] = SOURCE_UNSUPPORTED
+            return merged
         _coerce_to_local(merged)
         return merged
 
@@ -117,6 +123,12 @@ def _normalize_settings(data: dict) -> dict:
 
     if source == SOURCE_LOCAL:
         _coerce_to_local(merged)
+        return merged
+
+    if source == SOURCE_UNSUPPORTED:
+        merged["selected_source_id"] = SOURCE_UNSUPPORTED
+        merged["selected_site_id"] = None
+        merged["selected_scraper_id"] = None
         return merged
 
     if source in (None, ""):
@@ -175,6 +187,9 @@ def save_session_settings(updates: dict) -> dict:
         source = updates["selected_source_id"]
         current["selected_source_id"] = source
         if source == SOURCE_LOCAL:
+            current["selected_site_id"] = None
+            current["selected_scraper_id"] = None
+        elif source == SOURCE_UNSUPPORTED:
             current["selected_site_id"] = None
             current["selected_scraper_id"] = None
         elif isinstance(source, str) and source in KNOWN_SITES:
@@ -240,6 +255,17 @@ def list_known_sources() -> list[dict[str, Any]]:
             "api_auth_configured": site_api_auth_configured(site),
         }
         for site in KNOWN_SITES.values()
+    )
+    sources.append(
+        {
+            "id": SOURCE_UNSUPPORTED,
+            "name": "Unsupported",
+            "kind": "unsupported",
+            "base_url": None,
+            "group": None,
+            "requires_api_auth": False,
+            "api_auth_configured": True,
+        }
     )
     return sources
 

@@ -8,14 +8,11 @@ import {
   clearScrapeQueues,
   retryScrapeSkipped,
   runScrapeQueue,
-  fetchAdapters,
   fetchAppSettings,
   fetchScrapeSession,
   fetchScrapeStatus,
   fetchTags,
-  installAdapter,
   patchScrapeSession,
-  pickAdapterFolder,
   pickLocalImportFiles,
   pickLocalImportFolder,
   runLocalImport,
@@ -222,11 +219,6 @@ export default function ScrapePanel({ onFinished }: { onFinished: () => void }) 
     queryFn: fetchScrapeSession,
     staleTime: 30_000,
   })
-  const { data: adapters } = useQuery({
-    queryKey: ['adapters'],
-    queryFn: fetchAdapters,
-    staleTime: 30_000,
-  })
   const { data: status = null } = useQuery({
     queryKey: ['scrape-status'],
     queryFn: fetchScrapeStatus,
@@ -293,7 +285,7 @@ export default function ScrapePanel({ onFinished }: { onFinished: () => void }) 
     () =>
       (session?.available_sources ?? []).map((source) => ({
         id: source.id,
-        label: source.name,
+        label: t(source.name),
         group: source.group ?? null,
         detail: sourceBusyDetail(panelsByKey.get(source.id)),
       })),
@@ -323,6 +315,10 @@ export default function ScrapePanel({ onFinished }: { onFinished: () => void }) 
   const selectSource = (sourceId: string) => {
     if (sourceId === 'local') {
       sessionMutation.mutate({ selected_source_id: 'local' })
+      return
+    }
+    if (sourceId === 'unsupported') {
+      sessionMutation.mutate({ selected_source_id: 'unsupported' })
       return
     }
     const currentScraperId = session?.selected_scraper_id
@@ -360,18 +356,6 @@ export default function ScrapePanel({ onFinished }: { onFinished: () => void }) 
       selected_scraper_id: scraperId,
     })
   }
-  const adapterMutation = useMutation({
-    mutationFn: installAdapter,
-    onSuccess: async (next) => {
-      queryClient.setQueryData(['adapters'], next)
-      await queryClient.invalidateQueries({ queryKey: ['scrape-session'] })
-    },
-    onError: (err: Error) => setError(err.message),
-  })
-  const installedSiteCount = session?.available_sites.length ?? 0
-  const projectAdapters = adapters?.project ?? []
-  const installedAdapterIds = new Set((adapters?.installed ?? []).map((item) => item.id))
-
   // Persist Local when the server still has a null source (pre-adapter sessions).
   useEffect(() => {
     if (!session || sessionLoading || sessionMutation.isPending) return
@@ -495,16 +479,24 @@ export default function ScrapePanel({ onFinished }: { onFinished: () => void }) 
   }
 
   /** Source the shared form is set to: its panel's Run uses these filters. */
-  const formSourceKey: string | null = isLocalSource ? 'local' : (session?.selected_site_id ?? null)
+  const formSourceKey: string | null = isLocalSource
+    ? 'local'
+    : selectedSource?.kind === 'unsupported'
+      ? 'unsupported'
+      : (session?.selected_site_id ?? null)
 
   const start = async (panelKey: string) => {
     setError(null)
     ensureScrapeNotificationPermission()
     if (panelKey === 'unsupported') {
-      // Raw-file panel: no filters, only that panel's queued / skipped URLs.
+      // Raw-file panel: URL filters download directly; otherwise queued/skipped retry.
+      const urls =
+        selectedSource?.kind === 'unsupported'
+          ? toFilters(rows).filter((f) => f.type === 'url').map((f) => f.value)
+          : []
       try {
         const next = await runScrape({
-          filters: [],
+          filters: urls.map((value) => ({ type: 'url' as const, value })),
           sort,
           limit: 0,
           exclude_tags: [],
@@ -684,7 +676,7 @@ export default function ScrapePanel({ onFinished }: { onFinished: () => void }) 
   const panels = useMemo(() => {
     const list = [...(status?.sources ?? [])]
     if (formSourceKey && selectedSource && !list.some((item) => item.key === formSourceKey)) {
-      list.push(emptyPanel(formSourceKey, selectedSource.name))
+      list.push(emptyPanel(formSourceKey, t(selectedSource.name)))
     }
     return list.sort(comparePanels)
   }, [status?.sources, formSourceKey, selectedSource])
@@ -697,6 +689,15 @@ export default function ScrapePanel({ onFinished }: { onFinished: () => void }) 
       return { canRun: false, title: tf('Wait for the running {job} job, or press Stop', { job: runningLabel ?? '' }) }
     }
     if (panel.key === 'unsupported') {
+      const hasUrlFilters =
+        selectedSource?.kind === 'unsupported' &&
+        toFilters(rows).some((f) => f.type === 'url')
+      if (hasUrlFilters) {
+        return {
+          canRun: true,
+          title: t('Download the pasted picture URLs now'),
+        }
+      }
       const waiting =
         panel.queue_urls.length +
         panel.skipped_items.length +
@@ -748,7 +749,7 @@ export default function ScrapePanel({ onFinished }: { onFinished: () => void }) 
   const visiblePanels = panels.filter((panel) => {
     // Unsupported stays up while it still has work. Other sources show only when selected.
     if (panel.key === 'unsupported') {
-      if (panel.running) return true
+      if (formSourceKey === 'unsupported' || panel.running) return true
       if (panel.total > 0 && panel.processed < panel.total) return true
       if (panel.queue_urls.length > 0) return true
       return false
@@ -764,9 +765,9 @@ export default function ScrapePanel({ onFinished }: { onFinished: () => void }) 
         {selectedSource && (
           <span
             className="scrape-site-badge"
-            title={selectedSource.base_url || selectedSource.name}
+            title={selectedSource.base_url || t(selectedSource.name)}
           >
-            {selectedSource.name}
+            {t(selectedSource.name)}
           </span>
         )}
       </div>
@@ -799,13 +800,17 @@ export default function ScrapePanel({ onFinished }: { onFinished: () => void }) 
                 <span className="scrape-source-hint">
                   {t('Link folders or files from this PC (no copy into the app)')}
                 </span>
+              ) : selectedSource?.kind === 'unsupported' ? (
+                <span className="scrape-source-hint">
+                  {t('Paste direct picture URLs; Run downloads them like the extension does')}
+                </span>
               ) : (
 <span className="scrape-source-hint">{t('Loading sources…')}</span>
               )
             }
           />
 
-          {!isLocalSource && scraperOptions.length > 0 && (
+          {!isLocalSource && selectedSource?.kind !== 'unsupported' && scraperOptions.length > 0 && (
             <ScrapeSelect
               label={t('Scraper')}
               value={session?.selected_scraper_id ?? ''}
@@ -828,50 +833,8 @@ export default function ScrapePanel({ onFinished }: { onFinished: () => void }) 
         </div>
         {selectedSource?.requires_api_auth && !selectedSource.api_auth_configured && (
           <p className="settings-hint scrape-api-auth-hint" role="status">
-            {tf('{site} needs an API User ID and API key. Set them in Settings → Other → Scrape → Source API credentials.', { site: selectedSource.name })}
+            {tf('{site} needs an API User ID and API key. Set them in Settings → Other → Scrape → Source API credentials.', { site: t(selectedSource.name) })}
           </p>
-        )}
-        {(installedSiteCount === 0 || projectAdapters.length > 0) && (
-          <div className="scrape-adapters">
-            {installedSiteCount === 0 && (
-              <p className="scrape-source-hint">
-                {t('No site adapters installed. Local import works as-is. Use Install for a package under the project adapters/ folder, or Load to pick that folder (or another path) and install every package inside.')}
-              </p>
-            )}
-            <div className="scrape-adapter-actions">
-              {projectAdapters.map((pkg) => (
-                <button
-                  key={pkg.id}
-                  type="button"
-                  className="btn btn-small"
-                  disabled={adapterMutation.isPending || status?.running}
-                  onClick={() => adapterMutation.mutate({ from_project: pkg.id })}
-                  title={tf('Copy adapters/{id} into data/adapters/', { id: pkg.id })}
-                >
-                  {installedAdapterIds.has(pkg.id)
-                    ? tf('Reinstall {name}', { name: pkg.site_names[0] || pkg.id })
-                    : tf('Install {name}', { name: pkg.site_names[0] || pkg.id })}
-                </button>
-              ))}
-              <button
-                type="button"
-                className="btn btn-small"
-                disabled={adapterMutation.isPending || status?.running}
-                title={t('Opens in project adapters/; pick the whole folder to install all packages, or one package folder')}
-                onClick={async () => {
-                  try {
-                    const { path } = await pickAdapterFolder()
-                    if (!path) return
-                    adapterMutation.mutate({ path })
-                  } catch (err) {
-                    setError(err instanceof Error ? err.message : String(err))
-                  }
-                }}
-              >
-                {t('Load adapters folder…')}
-              </button>
-            </div>
-          </div>
         )}
       </div>
 
@@ -1014,6 +977,35 @@ export default function ScrapePanel({ onFinished }: { onFinished: () => void }) 
             </div>
           )}
         </div>
+      ) : selectedSource?.kind === 'unsupported' ? (
+        <>
+          <div className="scrape-tag-mode">
+            <span className="scrape-tag-mode-label">{t('Filters')}</span>
+            <span className="scrape-tag-mode-hint">
+              {t('Direct picture URLs — one per line. Run downloads them now; nothing else applies.')}
+            </span>
+          </div>
+          <div className="filter-builder">
+            {rows.map((row) =>
+              row.type === 'url' ? (
+                <div className="filter-row" key={row.id}>
+                  <UrlFilterField
+                    value={row.value}
+                    onChange={(value) => updateRow(row.id, { value })}
+                  />
+                  <button type="button" className="btn" onClick={() => removeRow(row.id)}>
+                    {t('Remove')}
+                  </button>
+                </div>
+              ) : null,
+            )}
+            <div className="filter-add-row">
+              <button type="button" className="btn btn-add" onClick={() => addRow('url')}>
+                + URL
+              </button>
+            </div>
+          </div>
+        </>
       ) : (
         <>
       <div className="scrape-tag-mode">

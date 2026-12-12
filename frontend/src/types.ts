@@ -115,7 +115,7 @@ export interface ScrapeAgent {
 export interface ScrapeSource {
   id: string
   name: string
-  kind: 'site' | 'local'
+  kind: 'site' | 'local' | 'unsupported'
   base_url: string | null
   /** Shared adapter name. Gelbooru sites use one group and the same scraper. */
   group?: string | null

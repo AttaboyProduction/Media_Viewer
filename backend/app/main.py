@@ -1,3 +1,4 @@
+import logging
 import uuid
 
 from fastapi import FastAPI
@@ -16,6 +17,7 @@ from backend.app.services.hash_backfill import start_hash_backfill
 from backend.init_db import init_db
 
 app = FastAPI(title="MediaViewer Viewer")
+logger = logging.getLogger(__name__)
 # Changes on every process start so Reload can wait for a real restart, not the dying server.
 BOOT_ID = str(uuid.uuid4())
 
@@ -56,6 +58,15 @@ def on_startup() -> None:
     from backend.app.services.windows_startup import sync_launch_on_startup
 
     sync_launch_on_startup(bool(load_app_settings().get("launch_on_startup")))
+    from backend.scraper.adapter_loader import sync_adapters_from_project
+    from backend.scraper import sites as sites_mod
+
+    try:
+        sync_adapters_from_project()
+        sites_mod.reload_adapter_catalog()
+    except (OSError, ValueError) as exc:
+        logger.warning("Adapter auto-install failed: %s", exc)
+
     from backend.app.services.scrape_leftovers import restore_into_status
 
     restore_into_status()

@@ -185,6 +185,8 @@ def patch_scrape_session(payload: SessionSettingsPatch) -> SessionSettingsOut:
         # Source change also changes the site; do not validate against a stale site id.
         if source_id == SOURCE_LOCAL:
             site_id = None
+        elif isinstance(source_id, str) and source_id == scrape_panels.SOURCE_UNSUPPORTED:
+            site_id = None
         elif isinstance(source_id, str) and source_id in {s["id"] for s in list_known_sites()}:
             site_id = source_id
         else:
@@ -322,7 +324,36 @@ def start_scrape_run(
                 begin_remote_retry(ordered)
             return _status_out()
         if panel_key == scrape_panels.SOURCE_UNSUPPORTED:
-            # Raw-file panel: no gallery, only that panel's stored URLs.
+            # Raw-file panel: URL filters queue direct downloads; otherwise the
+            # panel's stored URLs retry. No gallery.
+            urls = [
+                part.strip()
+                for item in payload.filters
+                if item.type == "url" and (item.value or "").strip()
+                for part in item.value.replace(",", "\n").split("\n")
+                if part.strip()
+            ]
+            ordered = list(dict.fromkeys(urls))
+            if ordered:
+                from urllib.parse import urlparse
+
+                from backend.app.services.scrape_leftovers import add_queue
+                from backend.scraper.pipeline import begin_remote_queue
+
+                bad = [
+                    url
+                    for url in ordered
+                    if urlparse(url).scheme not in ("http", "https")
+                    or not urlparse(url).netloc
+                ]
+                if bad:
+                    raise HTTPException(
+                        status_code=400,
+                        detail="Need http(s) URLs: " + ", ".join(bad[:3]),
+                    )
+                add_queue(ordered, source=panel_key)
+                begin_remote_queue(ordered)
+                return _status_out()
             unfinished, queued = scrape_leftovers.snapshot(panel_key)
             remote_leftovers = list(
                 dict.fromkeys([item["url"] for item in unfinished] + queued)

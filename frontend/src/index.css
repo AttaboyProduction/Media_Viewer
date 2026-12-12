@@ -1836,10 +1836,10 @@ tr.drop-guide-after td {
   display: flex;
   flex-direction: column;
   gap: 0.35rem;
-  width: 16.5rem;
-  flex: 0 1 16.5rem;
+  width: 26rem;
+  flex: 0 1 26rem;
   min-width: 13.5rem;
-  max-width: 24rem;
+  max-width: 32rem;
   position: relative;
 }
 
@@ -1948,8 +1948,8 @@ tr.drop-guide-after td {
   top: calc(100% + 0.3rem);
   left: 0;
   min-width: 100%;
-  width: max(100%, 16.5rem);
-  max-width: min(27rem, 92vw);
+  width: max(100%, 26rem);
+  max-width: min(34rem, 92vw);
   max-height: 16rem;
   overflow: auto;
   padding: 0.3rem;

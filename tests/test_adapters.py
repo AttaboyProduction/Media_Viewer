@@ -133,6 +133,32 @@ class AdapterLoaderTests(unittest.TestCase):
                 sites.reload_adapter_catalog()
                 self.assertNotIn("example", sites.KNOWN_SITES)
 
+    def test_sync_from_project_installs_updates_and_skips_fresh(self) -> None:
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            data_dir = root / "data"
+            pkg = root / "adapters" / "demo_site"
+            pkg.mkdir(parents=True)
+            (pkg / "adapter.json").write_text(json.dumps(SAMPLE_MANIFEST), encoding="utf-8")
+            with (
+                patch.object(sites.settings, "data_dir", data_dir),
+                patch.object(adapter_loader.settings, "data_dir", data_dir),
+                patch.object(adapter_loader, "ROOT_DIR", root),
+            ):
+                self.assertEqual(adapter_loader.sync_adapters_from_project(), ["demo_site"])
+                self.assertTrue((data_dir / "adapters" / "demo_site" / "adapter.json").is_file())
+                # Unchanged project package is not copied again.
+                self.assertEqual(adapter_loader.sync_adapters_from_project(), [])
+                # Changed project package is reinstalled.
+                manifest = json.loads((pkg / "adapter.json").read_text(encoding="utf-8"))
+                manifest["sites"][0]["name"] = "Demo 2"
+                (pkg / "adapter.json").write_text(json.dumps(manifest), encoding="utf-8")
+                self.assertEqual(adapter_loader.sync_adapters_from_project(), ["demo_site"])
+                # Templates are skipped.
+                manifest["template"] = True
+                (pkg / "adapter.json").write_text(json.dumps(manifest), encoding="utf-8")
+                self.assertEqual(adapter_loader.sync_adapters_from_project(), [])
+
     def test_install_all_from_parent_adapters_folder(self) -> None:
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
