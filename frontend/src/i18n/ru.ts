@@ -699,6 +699,9 @@ export const RU_TRANSLATIONS: Record<string, string> = {
 
   // Tag search / pickers
   'Search tags...': 'Искать теги...',
+  'Show tag groups ({count})': 'Показать группы тегов ({count})',
+  'Hide tag groups': 'Скрыть группы тегов',
+  'Sort by column': 'Сортировать по столбцу',
   'Search groups...': 'Искать группы...',
   'Search all tags...': 'Искать все теги...',
   'Search library tags...': 'Искать теги библиотеки...',

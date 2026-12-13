@@ -16,7 +16,23 @@ import { useSaveFeedback, withSavedFeedback } from '../context/SaveFeedbackConte
 import type { TagGroup } from '../types'
 import { DEFAULT_APP_SETTINGS, type AppSettings } from '../types/appSettings'
 import { t, tf, translateGroupLabel } from '../i18n'
+import SortableTh, {
+  applyColumnDirection,
+  columnSortCompare,
+  nextColumnSort,
+  type SortDirection,
+} from '../components/SortableTh'
 import { applySparseMoveSortOrder, dropPlacementFromPointer, reorderIdsWithPlacement, setRowDragImage, sortOrderForDrop, type DropPlacement } from '../utils/rowReorder'
+
+type GroupSortKey = 'order' | 'key' | 'label'
+
+function compareGroups(a: TagGroup, b: TagGroup, key: GroupSortKey): number {
+  if (key === 'key') return a.key.localeCompare(b.key)
+  if (key === 'label') {
+    return translateGroupLabel(a.label).localeCompare(translateGroupLabel(b.label))
+  }
+  return a.sort_order - b.sort_order || a.key.localeCompare(b.key)
+}
 
 export default function TagGroupsPage() {
   const queryClient = useQueryClient()
@@ -55,11 +71,29 @@ export default function TagGroupsPage() {
     [groups],
   )
 
+  const [columnSort, setColumnSort] = useState<{
+    key: GroupSortKey
+    direction: SortDirection
+  } | null>(null)
+
+  const handleColumnSort = (key: GroupSortKey) => {
+    setColumnSort((prev) => nextColumnSort(prev, key))
+  }
+
+  const columnSortedGroups = useMemo(() => {
+    if (!columnSort) return sortedGroups
+    return applyColumnDirection(
+      sortedGroups,
+      columnSort,
+      columnSortCompare(columnSort, compareGroups),
+    )
+  }, [sortedGroups, columnSort])
+
   const displayGroups = useMemo(() => {
-    if (!previewIds) return sortedGroups
-    const map = new Map(sortedGroups.map((group) => [group.id, group]))
+    if (!previewIds) return columnSortedGroups
+    const map = new Map(columnSortedGroups.map((group) => [group.id, group]))
     return previewIds.map((id) => map.get(id)).filter((group): group is TagGroup => Boolean(group))
-  }, [sortedGroups, previewIds])
+  }, [columnSortedGroups, previewIds])
 
   const invalidate = () => {
     queryClient.invalidateQueries({ queryKey: ['tags'] })
@@ -248,9 +282,27 @@ export default function TagGroupsPage() {
             <thead>
               <tr>
                 <th className="drag-col" aria-label={t('Reorder')} />
-                <th>{t('Order')}</th>
-                <th>{t('Key')}</th>
-                <th>{t('Label')}</th>
+                <SortableTh
+                  label={t('Order')}
+                  columnKey="order"
+                  sortKey={columnSort?.key ?? null}
+                  direction={columnSort?.direction ?? 'asc'}
+                  onSort={handleColumnSort}
+                />
+                <SortableTh
+                  label={t('Key')}
+                  columnKey="key"
+                  sortKey={columnSort?.key ?? null}
+                  direction={columnSort?.direction ?? 'asc'}
+                  onSort={handleColumnSort}
+                />
+                <SortableTh
+                  label={t('Label')}
+                  columnKey="label"
+                  sortKey={columnSort?.key ?? null}
+                  direction={columnSort?.direction ?? 'asc'}
+                  onSort={handleColumnSort}
+                />
                 <th>{t('Color')}</th>
                 <th>{t('Preview')}</th>
                 <th>{t('Default')}</th>

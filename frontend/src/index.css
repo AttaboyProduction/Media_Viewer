@@ -2299,6 +2299,32 @@ th {
   background: var(--bg-input);
 }
 
+.sortable-th {
+  cursor: pointer;
+  user-select: none;
+}
+
+.sortable-th:hover {
+  color: var(--accent, #4a9eff);
+}
+
+.sortable-th.sorted {
+  color: var(--accent, #4a9eff);
+}
+
+.sort-arrow {
+  font-size: 0.75em;
+  opacity: 0.45;
+}
+
+.sortable-th.sorted .sort-arrow {
+  opacity: 1;
+}
+
+.tag-groups-expand {
+  margin-top: 0.5rem;
+}
+
 tr.selected {
   background: var(--bg-hover);
 }

@@ -32,7 +32,26 @@ import {
 } from '../utils/keybind'
 import { paginationTotalPages } from '../utils/pagination'
 import { applyDenseMoveSortOrder, dropPlacementFromPointer, reorderIdsWithPlacement, setRowDragImage, sortOrderForDrop, type DropPlacement } from '../utils/rowReorder'
+import SortableTh, {
+  applyColumnDirection,
+  columnSortCompare,
+  nextColumnSort,
+  type SortDirection,
+} from '../components/SortableTh'
 import { sortTags } from '../utils/tagSort'
+
+type ColumnSortKey = 'order' | 'name' | 'usage' | 'group'
+
+function compareByColumn(a: Tag, b: Tag, key: ColumnSortKey): number {
+  if (key === 'name') return a.name.localeCompare(b.name)
+  if (key === 'usage') return a.usage_count - b.usage_count || a.name.localeCompare(b.name)
+  if (key === 'group') {
+    return (
+      (a.group?.label ?? '').localeCompare(b.group?.label ?? '') || a.name.localeCompare(b.name)
+    )
+  }
+  return a.sort_order - b.sort_order || a.name.localeCompare(b.name)
+}
 
 function sameTagGroup(a: Tag, b: Tag) {
   return (a.group?.id ?? null) === (b.group?.id ?? null)
@@ -169,6 +188,7 @@ export default function TagsPage() {
   const { confirm } = useConfirm()
 
   const { search, matchMode, groupFilterIds, matches, filterProps } = useTagSearch()
+  const [groupsExpanded, setGroupsExpanded] = useState(false)
   const [page, setPage] = useState(1)
   const [dragTagId, setDragTagId] = useState<number | null>(null)
   const [previewIds, setPreviewIds] = useState<number[] | null>(null)
@@ -206,7 +226,20 @@ export default function TagsPage() {
 
   const sortMode = appSettings?.tags_sort_mode ?? DEFAULT_APP_SETTINGS.tags_sort_mode
 
-  const filtered = useMemo(() => sortTags(tags.filter(matches), sortMode), [tags, matches, sortMode])
+  const [columnSort, setColumnSort] = useState<{
+    key: ColumnSortKey
+    direction: SortDirection
+  } | null>(null)
+
+  const handleColumnSort = (key: ColumnSortKey) => {
+    setColumnSort((prev) => nextColumnSort(prev, key))
+  }
+
+  const filtered = useMemo(() => {
+    const base = sortTags(tags.filter(matches), sortMode)
+    if (!columnSort) return base
+    return applyColumnDirection(base, columnSort, columnSortCompare(columnSort, compareByColumn))
+  }, [tags, matches, sortMode, columnSort])
 
   const effectivePageSize =
     pageSize === 0 ? Math.max(filtered.length, 1) : (pageSize ?? DEFAULT_APP_SETTINGS.tags_page_size)
@@ -225,7 +258,7 @@ export default function TagsPage() {
 
   useEffect(() => {
     setPage(1)
-  }, [search, matchMode, groupFilterIds])
+  }, [search, matchMode, groupFilterIds, columnSort])
 
   usePageClamp(page, totalPages, setPage)
   const pageRef = useRef<HTMLDivElement>(null)
@@ -306,7 +339,24 @@ export default function TagsPage() {
 
       <div className="panel">
         <FormField label={t('Search')}>
-          <TagSearchFilters groups={groups} placeholder={t('Search tags...')} {...filterProps} />
+          <div className="tag-groups-expand">
+            <button
+              type="button"
+              className="btn btn-small"
+              aria-expanded={groupsExpanded}
+              onClick={() => setGroupsExpanded((prev) => !prev)}
+            >
+              {groupsExpanded
+                ? t('Hide tag groups')
+                : tf('Show tag groups ({count})', { count: groups.length })}
+            </button>
+          </div>
+          <TagSearchFilters
+            groups={groups}
+            placeholder={t('Search tags...')}
+            {...filterProps}
+            showGroups={groupsExpanded}
+          />
         </FormField>
 
         <div className="table-wrap table-wrap-tag-groups">
@@ -314,11 +364,35 @@ export default function TagsPage() {
             <thead>
               <tr>
                 <th className="drag-col" aria-label={t('Reorder')} />
-                <th>{t('Order')}</th>
-                <th>{t('Name')}</th>
+                <SortableTh
+                  label={t('Order')}
+                  columnKey="order"
+                  sortKey={columnSort?.key ?? null}
+                  direction={columnSort?.direction ?? 'asc'}
+                  onSort={handleColumnSort}
+                />
+                <SortableTh
+                  label={t('Name')}
+                  columnKey="name"
+                  sortKey={columnSort?.key ?? null}
+                  direction={columnSort?.direction ?? 'asc'}
+                  onSort={handleColumnSort}
+                />
                 <th>{t('Preview')}</th>
-                <th>{t('Groups')}</th>
-                <th>{t('Usage')}</th>
+                <SortableTh
+                  label={t('Groups')}
+                  columnKey="group"
+                  sortKey={columnSort?.key ?? null}
+                  direction={columnSort?.direction ?? 'asc'}
+                  onSort={handleColumnSort}
+                />
+                <SortableTh
+                  label={t('Usage')}
+                  columnKey="usage"
+                  sortKey={columnSort?.key ?? null}
+                  direction={columnSort?.direction ?? 'asc'}
+                  onSort={handleColumnSort}
+                />
                 <th>{t('Key')}</th>
                 <th>{t('Aliases')}</th>
                 <th></th>
