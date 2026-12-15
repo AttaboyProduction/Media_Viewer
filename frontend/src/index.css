@@ -2925,6 +2925,28 @@ tr.selected {
   grid-template-columns: repeat(6, minmax(0, 1fr));
 }
 
+.media-groups-section > summary {
+  cursor: pointer;
+}
+
+.media-groups-layout {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: 0.4rem;
+  margin-top: 0.4rem;
+}
+
+.media-groups-layout > .media-group-strip {
+  max-width: 100%;
+  margin: 0;
+}
+
+.media-groups-layout > .media-group-strip-expanded {
+  flex: 0 0 100%;
+  min-width: 0;
+}
+
 .media-group-strip {
   margin-top: 0.75rem;
 }

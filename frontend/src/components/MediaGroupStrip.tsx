@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useId, useState } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
 import {
@@ -20,14 +20,19 @@ import MediaCardThumb from './MediaCardThumb'
 function MediaGroupStripOne({
   group,
   busy,
+  expanded,
+  onToggle,
   onOpenMember,
 }: {
   group: MediaGroup
   busy: boolean
+  expanded: boolean
+  onToggle: () => void
   onOpenMember?: (id: number) => void
 }) {
   const queryClient = useQueryClient()
   const { confirm } = useConfirm()
+  const detailsId = useId()
 
   const invalidate = () => {
     return Promise.all([
@@ -102,17 +107,21 @@ function MediaGroupStripOne({
   }
 
   return (
-    <div className="media-group-strip">
+    <div className={expanded ? 'media-group-strip media-group-strip-expanded' : 'media-group-strip'}>
       <div className="media-group-header">
         <h3>
+          <button type="button" className="btn btn-small" aria-expanded={expanded}
+            aria-controls={detailsId} onClick={onToggle}>
+            <span aria-hidden="true">{expanded ? "▾" : "▸"}</span>{" "}
           {group.name || t('Collection')}{' '}
           <span className="media-group-count">
             ({group.items.length}
             {' '}
             {t('files')})
           </span>
+          </button>
         </h3>
-        <div className="media-group-cell-actions">
+        {expanded && <div className="media-group-cell-actions">
           {nameDraft === null && (
             <button type="button" className="btn btn-small" disabled={stripBusy} onClick={() => setNameDraft(group.name ?? '')}>
               {t('Rename collection')}
@@ -134,141 +143,143 @@ function MediaGroupStripOne({
           }}>
             {t('Delete collection')}
           </button>
-        </div>
+        </div>}
       </div>
-      {nameDraft !== null && (
-        <form className="media-group-cell-actions" onSubmit={(event) => {
-          event.preventDefault()
-          rename.mutate(nameDraft)
-        }}>
-          <input autoFocus aria-label={t('Collection name')} maxLength={120} value={nameDraft}
-            disabled={rename.isPending} onChange={(event) => setNameDraft(event.target.value)} />
-          <button type="submit" className="btn btn-small" disabled={rename.isPending}>{t('Save')}</button>
-          <button type="button" className="btn btn-small" disabled={rename.isPending} onClick={() => setNameDraft(null)}>{t('Cancel')}</button>
-        </form>
-      )}
-      {pickerOpen && (
-        <div>
-          <input
-            type="search"
-            aria-label={t('Search by tags')}
-            placeholder={t('Search by tags')}
-            value={search}
-            onChange={(event) => { setSearch(event.target.value); setPage(1) }}
-          />
-          {results.isFetching && <p role="status">{t('Loading…')}</p>}
-          {results.isError && <p className="error">{t('Collection search failed')}</p>}
-          {results.isSuccess && results.data.items.length === 0 && <p>{t('No matching files')}</p>}
-          <div className="media-group-strip-row">
-            {results.data?.items.map((item) => (
-              <div key={item.id} className="media-group-cell">
+      <div id={detailsId} hidden={!expanded}>
+        {nameDraft !== null && (
+          <form className="media-group-cell-actions" onSubmit={(event) => {
+            event.preventDefault()
+            rename.mutate(nameDraft)
+          }}>
+            <input autoFocus aria-label={t('Collection name')} maxLength={120} value={nameDraft}
+              disabled={rename.isPending} onChange={(event) => setNameDraft(event.target.value)} />
+            <button type="submit" className="btn btn-small" disabled={rename.isPending}>{t('Save')}</button>
+            <button type="button" className="btn btn-small" disabled={rename.isPending} onClick={() => setNameDraft(null)}>{t('Cancel')}</button>
+          </form>
+        )}
+        {pickerOpen && (
+          <div>
+            <input
+              type="search"
+              aria-label={t('Search by tags')}
+              placeholder={t('Search by tags')}
+              value={search}
+              onChange={(event) => { setSearch(event.target.value); setPage(1) }}
+            />
+            {results.isFetching && <p role="status">{t('Loading…')}</p>}
+            {results.isError && <p className="error">{t('Collection search failed')}</p>}
+            {results.isSuccess && results.data.items.length === 0 && <p>{t('No matching files')}</p>}
+            <div className="media-group-strip-row">
+              {results.data?.items.map((item) => (
+                <div key={item.id} className="media-group-cell">
+                  <ContentHideMedia item={item}>
+                    <MediaCardThumb item={item} size="compact" alt={item.source_post_id} />
+                  </ContentHideMedia>
+                  <button type="button" className="btn btn-small" disabled={stripBusy} onClick={() => add.mutate(item.id)}>
+                    {t('Add')} #{item.id}
+                  </button>
+                </div>
+              ))}
+            </div>
+            <button type="button" className="btn btn-small" disabled={page === 1} onClick={() => setPage(page - 1)}>{t('Previous')}</button>
+            <button type="button" className="btn btn-small" disabled={!results.data || page * 6 >= results.data.total} onClick={() => setPage(page + 1)}>{t('Next')}</button>
+          </div>
+        )}
+        <div className="media-group-strip-row">
+          {group.items.map((item: MediaItem, index: number) => (
+            <div
+              key={item.id}
+              className={`media-group-cell${dropTargetId === item.id ? ' media-group-drop-target' : ''}`}
+              onDragOver={(event) => {
+                if (stripBusy || draggedId === null || draggedId === item.id) return
+                event.preventDefault()
+                event.dataTransfer.dropEffect = 'move'
+                setDropTargetId(item.id)
+              }}
+              onDragLeave={(event) => {
+                if (event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget)) return
+                setDropTargetId((target) => target === item.id ? null : target)
+              }}
+              onDrop={(event) => {
+                if (stripBusy || draggedId === null || draggedId === item.id) return
+                event.preventDefault()
+                setPosition.mutate({ id: draggedId, position: index + 1 })
+                clearDrag()
+              }}
+            >
+              <div className="media-group-order">
+                <span
+                  className="media-group-drag-handle"
+                  draggable={!stripBusy}
+                  title={t('Drag to reorder')}
+                  aria-hidden="true"
+                  onDragStart={(event) => {
+                    event.dataTransfer.effectAllowed = 'move'
+                    event.dataTransfer.setData('text/plain', String(item.id))
+                    setDraggedId(item.id)
+                  }}
+                  onDragEnd={clearDrag}
+                >
+                  ⠿
+                </span>{' '}
+                <select
+                  aria-label={`${t('Collection position')} #${item.id}`}
+                  title={t('Collection position')}
+                  value={index + 1}
+                  disabled={stripBusy}
+                  onChange={(event) => setPosition.mutate({ id: item.id, position: Number(event.target.value) })}
+                >
+                  {group.items.map((member, slot) => (
+                    <option key={member.id} value={slot + 1}>{slot + 1}</option>
+                  ))}
+                </select>
+                <button
+                  type="button"
+                  className="btn btn-small btn-compact"
+                  disabled={stripBusy || index === 0}
+                  title={t('Move earlier')}
+                  aria-label={t('Move earlier')}
+                  onClick={() => move.mutate({ id: item.id, direction: 'earlier' })}
+                >
+                  ‹
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-small btn-compact"
+                  disabled={stripBusy || index === group.items.length - 1}
+                  title={t('Move later')}
+                  aria-label={t('Move later')}
+                  onClick={() => move.mutate({ id: item.id, direction: 'later' })}
+                >
+                  ›
+                </button>
+                <button
+                  type="button"
+                  className="btn btn-small btn-compact btn-danger"
+                  disabled={stripBusy}
+                  title={t('Remove from collection')}
+                  onClick={() => remove.mutate(item.id)}
+                >
+                  ×
+                </button>
+              </div>
+              <button
+                type="button"
+                className="media-group-thumb"
+                title={t('Open to view')}
+                onClick={() => onOpenMember?.(item.id)}
+              >
                 <ContentHideMedia item={item}>
                   <MediaCardThumb item={item} size="compact" alt={item.source_post_id} />
                 </ContentHideMedia>
-                <button type="button" className="btn btn-small" disabled={stripBusy} onClick={() => add.mutate(item.id)}>
-                  {t('Add')} #{item.id}
-                </button>
-              </div>
-            ))}
-          </div>
-          <button type="button" className="btn btn-small" disabled={page === 1} onClick={() => setPage(page - 1)}>{t('Previous')}</button>
-          <button type="button" className="btn btn-small" disabled={!results.data || page * 6 >= results.data.total} onClick={() => setPage(page + 1)}>{t('Next')}</button>
-        </div>
-      )}
-      <div className="media-group-strip-row">
-        {group.items.map((item: MediaItem, index: number) => (
-          <div
-            key={item.id}
-            className={`media-group-cell${dropTargetId === item.id ? ' media-group-drop-target' : ''}`}
-            onDragOver={(event) => {
-              if (stripBusy || draggedId === null || draggedId === item.id) return
-              event.preventDefault()
-              event.dataTransfer.dropEffect = 'move'
-              setDropTargetId(item.id)
-            }}
-            onDragLeave={(event) => {
-              if (event.relatedTarget instanceof Node && event.currentTarget.contains(event.relatedTarget)) return
-              setDropTargetId((target) => target === item.id ? null : target)
-            }}
-            onDrop={(event) => {
-              if (stripBusy || draggedId === null || draggedId === item.id) return
-              event.preventDefault()
-              setPosition.mutate({ id: draggedId, position: index + 1 })
-              clearDrag()
-            }}
-          >
-            <div className="media-group-order">
-              <span
-                className="media-group-drag-handle"
-                draggable={!stripBusy}
-                title={t('Drag to reorder')}
-                aria-hidden="true"
-                onDragStart={(event) => {
-                  event.dataTransfer.effectAllowed = 'move'
-                  event.dataTransfer.setData('text/plain', String(item.id))
-                  setDraggedId(item.id)
-                }}
-                onDragEnd={clearDrag}
-              >
-                ⠿
-              </span>{' '}
-              <select
-                aria-label={`${t('Collection position')} #${item.id}`}
-                title={t('Collection position')}
-                value={index + 1}
-                disabled={stripBusy}
-                onChange={(event) => setPosition.mutate({ id: item.id, position: Number(event.target.value) })}
-              >
-                {group.items.map((member, slot) => (
-                  <option key={member.id} value={slot + 1}>{slot + 1}</option>
-                ))}
-              </select>
-              <button
-                type="button"
-                className="btn btn-small btn-compact"
-                disabled={stripBusy || index === 0}
-                title={t('Move earlier')}
-                aria-label={t('Move earlier')}
-                onClick={() => move.mutate({ id: item.id, direction: 'earlier' })}
-              >
-                ‹
-              </button>
-              <button
-                type="button"
-                className="btn btn-small btn-compact"
-                disabled={stripBusy || index === group.items.length - 1}
-                title={t('Move later')}
-                aria-label={t('Move later')}
-                onClick={() => move.mutate({ id: item.id, direction: 'later' })}
-              >
-                ›
-              </button>
-              <button
-                type="button"
-                className="btn btn-small btn-compact btn-danger"
-                disabled={stripBusy}
-                title={t('Remove from collection')}
-                onClick={() => remove.mutate(item.id)}
-              >
-                ×
               </button>
             </div>
-            <button
-              type="button"
-              className="media-group-thumb"
-              title={t('Open to view')}
-              onClick={() => onOpenMember?.(item.id)}
-            >
-              <ContentHideMedia item={item}>
-                <MediaCardThumb item={item} size="compact" alt={item.source_post_id} />
-              </ContentHideMedia>
-            </button>
-          </div>
-        ))}
+          ))}
+        </div>
+        {(move.isError || remove.isError || sort.isError || add.isError || setPosition.isError || rename.isError || deleteCollection.isError) && (
+          <p className="error">{t('Collection update failed')}</p>
+        )}
       </div>
-      {(move.isError || remove.isError || sort.isError || add.isError || setPosition.isError || rename.isError || deleteCollection.isError) && (
-        <p className="error">{t('Collection update failed')}</p>
-      )}
     </div>
   )
 }
@@ -281,24 +292,38 @@ export default function MediaGroupStrip({
   mediaId: number
   onOpenMember?: (id: number) => void
 }) {
+  const [expandedGroups, setExpandedGroups] = useState<Set<number>>(() => new Set())
   const { data, isLoading, error } = useQuery({
     queryKey: ['media-group', mediaId],
     queryFn: () => fetchMediaGroupsFor(mediaId),
   })
 
   if (isLoading || error || !data || data.groups.length === 0) return null
-  const busy = false
+  const groups = [
+    ...data.groups.filter((group) => expandedGroups.has(group.id)),
+    ...data.groups.filter((group) => !expandedGroups.has(group.id)),
+  ]
 
   return (
-    <>
-      {data.groups.map((group: MediaGroup) => (
+    <details className="media-groups-section">
+      <summary>{t('Collections')} ({groups.length})</summary>
+      <div className="media-groups-layout">
+      {groups.map((group) => (
         <MediaGroupStripOne
           key={group.id}
           group={group}
-          busy={busy}
+          busy={false}
+          expanded={expandedGroups.has(group.id)}
+          onToggle={() => setExpandedGroups((current) => {
+            const next = new Set(current)
+            if (next.has(group.id)) next.delete(group.id)
+            else next.add(group.id)
+            return next
+          })}
           onOpenMember={onOpenMember}
         />
       ))}
-    </>
+      </div>
+    </details>
   )
 }
