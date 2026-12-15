@@ -158,7 +158,7 @@ class ListSeedTests(unittest.TestCase):
         empty = self._job(filters=[])
         self.assertEqual(empty.seed_urls, [SITE["default_gallery_url"]])
 
-    def test_empty_api_list_falls_through_to_html(self) -> None:
+    def test_empty_api_list_does_not_fetch_html(self) -> None:
         seen: list[str] = []
 
         def fake_html(client, site, gallery_url, *, sort, should_stop):
@@ -184,8 +184,8 @@ class ListSeedTests(unittest.TestCase):
                     should_stop=None,
                 )
             )
-        self.assertEqual(seen, ["html"])
-        self.assertEqual(urls, ["https://rule34.xxx/index.php?page=post&s=view&id=1"])
+        self.assertEqual(seen, [])
+        self.assertEqual(urls, [])
 
     def test_requires_auth_uses_html_without_credentials(self) -> None:
         need_auth = {**SITE, "requires_api_auth": True, "api_user_id": "", "api_key": ""}

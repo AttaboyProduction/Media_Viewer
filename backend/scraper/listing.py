@@ -1,7 +1,7 @@
 """Discover post URLs from a gallery listing (tag search, whole site, etc.).
 
-Site profile picks the strategy: Gelbooru DAPI + HTML fallback, or browser paging
-for path-style galleries (rule34.xyz, …).
+Site profile picks the strategy: Gelbooru DAPI or Rule34.xyz search API before
+browser paging.
 
 Gallery runs must enqueue each discovered URL for download as it is found
 (see ``run_gallery_discovery``); do not collect the full list first.
@@ -9,7 +9,12 @@ Gallery runs must enqueue each discovered URL for download as it is found
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Callable, Iterator
+
+import httpx
+
+logger = logging.getLogger(__name__)
 
 
 def run_gallery_discovery(
@@ -56,14 +61,29 @@ def iter_gallery_post_urls(
     if is_gelbooru_site(site):
         yield from iter_posts(client, site, gallery_url, sort=sort, should_stop=should_stop)
         return
+    seen: set[str] = set()
+    if site.get("id") == "rule34_xyz" and sort == "date_desc":
+        from backend.scraper.xyz_api import iter_gallery
+
+        try:
+            for url in iter_gallery(site, gallery_url, should_stop=should_stop):
+                seen.add(url)
+                yield url
+            return
+        except (ValueError, KeyError, OSError, httpx.HTTPError) as exc:
+            logger.info("Rule34 search API unavailable: %s", type(exc).__name__)
+        if should_stop and should_stop():
+            return
     page = client.new_page()
     try:
-        yield from iter_post_urls(
+        for url in iter_post_urls(
             page,
             gallery_url,
             limit=0,
             sort=sort,
             should_stop=should_stop,
-        )
+        ):
+            if url not in seen:
+                yield url
     finally:
         page.close()

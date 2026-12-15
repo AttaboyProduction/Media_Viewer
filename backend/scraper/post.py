@@ -39,6 +39,7 @@ class PostData:
     media_url: str
     extension: str
     posted_at: datetime | None = None
+    media_candidates: tuple[str, ...] = ()
 
 
 def normalize_tag_name(name: str) -> str:
@@ -236,7 +237,7 @@ def _api_type_from_payload(payload: dict) -> int | None:
 
 
 def _posted_at_from_payload(payload: dict) -> datetime | None:
-    for key in ("createdAt", "created_at", "postedAt", "posted_at", "published_at", "date"):
+    for key in ("createdAt", "created_at", "created", "postedAt", "posted_at", "published_at", "date"):
         raw = payload.get(key)
         if isinstance(raw, str):
             parsed = _try_parse_datetime(raw)
@@ -275,11 +276,16 @@ def scrape_post_from_api(post_url: str) -> PostData | None:
     payload = fetch_post_payload(post_url)
     api_post_type = _api_type_from_payload(payload)
     tags = tags_from_post_payload(payload, untyped_key=get_untyped_tag_group_key())
-    media_type, media_url, extension = detect_media(
-        BeautifulSoup("", "html.parser"),
-        post_id,
-        api_type=api_post_type,
-    )
+    from backend.scraper.xyz_api import file_candidates
+
+    candidates = file_candidates(site, post_id, payload) if site.get("id") == "rule34_xyz" else []
+    if candidates:
+        media_url, extension = candidates[0]
+        media_type = "video" if extension.endswith(".mp4") else "image"
+    else:
+        media_type, media_url, extension = detect_media(
+            BeautifulSoup("", "html.parser"), post_id, api_type=api_post_type,
+        )
     return PostData(
         post_id=post_id,
         post_url=post_url,
@@ -288,6 +294,7 @@ def scrape_post_from_api(post_url: str) -> PostData | None:
         media_url=media_url,
         extension=extension,
         posted_at=_posted_at_from_payload(payload),
+        media_candidates=tuple(url for url, suffix in candidates if suffix.endswith(".mp4")),
     )
 
 

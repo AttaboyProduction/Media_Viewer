@@ -13,6 +13,7 @@ import shutil
 import subprocess
 from datetime import datetime, timezone
 from urllib.parse import parse_qs, quote, urlencode, urljoin, urlparse, urlunparse
+from xml.etree import ElementTree
 
 from bs4 import BeautifulSoup
 
@@ -115,12 +116,12 @@ def parse_post_index_list(data: object) -> list[dict] | None:
     if isinstance(data, str):
         return None
     if isinstance(data, list):
-        return [item for item in data if isinstance(item, dict)]
+        return data if all(isinstance(item, dict) and str(item.get("id", "")).isdigit() for item in data) else None
     if isinstance(data, dict):
         for key in ("post", "posts"):
             inner = data.get(key)
             if isinstance(inner, list):
-                return [item for item in inner if isinstance(item, dict)]
+                return parse_post_index_list(inner)
             if isinstance(inner, dict) and (inner.get("file_url") or inner.get("id")):
                 return [inner]
         digit_keys = [key for key in data if str(key).isdigit()]
@@ -131,7 +132,7 @@ def parse_post_index_list(data: object) -> list[dict] | None:
                 if isinstance(data[key], dict)
             ]
             if posts:
-                return posts
+                return parse_post_index_list(posts)
         # Lone post object without a list wrapper is a by-id response, not a gallery page.
         if data.get("file_url") or data.get("id"):
             return None
@@ -222,23 +223,16 @@ def tag_pairs(names: list[str], types: dict[str, str]) -> list[tuple[str, str]]:
 def fetch_json(url: str, *, referer: str) -> object:
     """JSON from the DAPI. A non-JSON body is returned as text so the caller can fall back."""
     errors: list[str] = []
-    chain: list[tuple[str, object]] = []
+    chain = [("curl_cffi", _get_curl_cffi), ("httpx", _get_httpx), ("curl", _get_curl)]
     if _job_client is not None:
         chain.append(("job_browser", _get_job_playwright))
-    chain.extend(
-        [
-            ("curl_cffi", _get_curl_cffi),
-            ("httpx", _get_httpx),
-            ("curl", _get_curl),
-            ("playwright_api", _get_playwright),
-        ]
-    )
+    chain.append(("playwright_api", _get_playwright))
     for label, fn in chain:
         try:
             return _decode(fn(url, referer))  # type: ignore[operator]
         except Exception as exc:  # noqa: BLE001 — next transport
-            errors.append(f"{label}: {exc}")
-    raise RuntimeError("; ".join(errors) if errors else f"Failed to fetch {url}")
+            errors.append(f"{label}: {type(exc).__name__}")
+    raise RuntimeError("; ".join(errors))
 
 
 def _decode(raw: str) -> object:
@@ -248,6 +242,14 @@ def _decode(raw: str) -> object:
     try:
         return json.loads(text)
     except json.JSONDecodeError:
+        if text.startswith(("<?xml", "<posts", "<tags")) and "<!DOCTYPE" not in text.upper():
+            try:
+                root = ElementTree.fromstring(text)
+            except ElementTree.ParseError:
+                return text
+            child_tag = {"posts": "post", "tags": "tag"}.get(root.tag)
+            if child_tag and root.get("success", "true").lower() != "false":
+                return [dict(row.attrib) for row in root.findall(child_tag)]
         return text
 
 
@@ -401,15 +403,19 @@ def load_tag_groups(site: dict, names: list[str], *, referer: str) -> dict[str, 
 
 def api_post_record(site: dict, post_url: str, post_id: str) -> dict | None:
     """One post from the DAPI, or None when the body is not that post."""
+    if not _api_listing_enabled(site):
+        return None
     referer = post_url or _post_page(site, post_id)
     data = fetch_json(api_url(site, s="post", q="index", id=post_id, limit=1), referer=referer)
     item = parse_post_record(data)
-    if not item:
+    if not item or (item.get("id") is not None and str(item["id"]) != post_id):
         return None
     file_url = item.get("file_url")
     if not isinstance(file_url, str) or not file_url.strip():
         return None
-    file_url = file_url.strip()
+    file_url = urljoin(referer, file_url.strip())
+    if urlparse(file_url).scheme not in {"http", "https"}:
+        return None
     names = _tag_names(item.get("tags"))
     groups = load_tag_groups(site, names, referer=referer) if names else {}
     media_type, extension = media_from_file_url(file_url)
@@ -467,9 +473,9 @@ class _ApiPass:
                 if page_index == 0:
                     return
                 return
+            self.saw_list = True
             if not posts:
                 return
-            self.saw_list = True
             for item in posts:
                 pid = str(item.get("id") or "")
                 if not pid.isdigit():
@@ -496,7 +502,7 @@ def iter_posts(client, site: dict, gallery_url: str, *, sort: str, should_stop):
     if _api_listing_enabled(site):
         passed = _ApiPass()
         yield from passed.run(site, gallery_url, sort, should_stop)
-        if passed.saw_list and passed.yielded > 0:
+        if passed.saw_list or (should_stop and should_stop()):
             return
     yield from iter_html_posts(client, site, gallery_url, sort=sort, should_stop=should_stop)
 

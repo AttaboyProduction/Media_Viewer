@@ -250,7 +250,9 @@ def _missing_media(exc: Exception) -> bool:
 def download_media(post: PostData) -> StoredFile:
     media_dir = settings.media_dir / post.media_type
     media_dir.mkdir(parents=True, exist_ok=True)
-    urls = video_download_urls(post.media_url) if post.media_type == "video" else [post.media_url]
+    urls = post.media_candidates or (
+        video_download_urls(post.media_url) if post.media_type == "video" else [post.media_url]
+    )
     content: bytes | None = None
     chosen = urls[0]
     last_exc: Exception | None = None
