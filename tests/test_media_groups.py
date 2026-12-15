@@ -247,6 +247,24 @@ class GroupServiceTests(MediaGroupHarness):
 
 
 class GroupedListTests(MediaGroupHarness):
+    def test_viewer_page_size_counts_cards_in_each_collection_mode(self):
+        first, second, third, standalone = [
+            self._add(str(i), minutes=i) for i in range(4)
+        ]
+        media_group_service.create_group(self.db, [first.id, second.id, third.id])
+        options = dict(sort="date_asc", page_size=2, paginate_files=True)
+        for collections_only in (False, True):
+            page_one = self._list(**options, collections_only=collections_only)
+            page_two = self._list(**options, page=2, collections_only=collections_only)
+            self.assertEqual([item.id for item in page_one.items], [first.id, second.id])
+            expected = [third.id] if collections_only else [third.id, standalone.id]
+            self.assertEqual([item.id for item in page_two.items], expected)
+            self.assertEqual(page_one.total, 3 if collections_only else 4)
+            covers = self._list(**options, collections_only=collections_only, collection_covers=True)
+            expected_covers = [first.id] if collections_only else [first.id, standalone.id]
+            self.assertEqual([item.id for item in covers.items], expected_covers)
+            self.assertEqual(covers.navigation_ids[:3], [first.id, second.id, third.id])
+
     def test_collection_views_and_picker(self):
         a, b, c = [self._add(key) for key in ("a", "b", "c")]
         group = media_group_service.create_group(self.db, [a.id, b.id])

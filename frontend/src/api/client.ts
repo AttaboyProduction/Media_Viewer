@@ -47,6 +47,7 @@ export interface MediaFilters {
   exclude_id?: number
   collections_only?: boolean
   collection_covers?: boolean
+  paginate_files?: boolean
   add_to_collection?: number
   sort?: string
   /** Frozen max media id; omit on page 1 to establish a new browse session. */
@@ -73,6 +74,7 @@ export function fetchMedia(filters: MediaFilters = {}) {
   }
   if (filters.exclude_id) params.set('exclude_id', String(filters.exclude_id))
   if (filters.collections_only) params.set('collections_only', 'true')
+  if (filters.paginate_files) params.set('paginate_files', 'true')
   if (filters.collection_covers) params.set('collection_covers', 'true')
   if (filters.add_to_collection != null) params.set('add_to_collection', String(filters.add_to_collection))
   if (filters.sort) params.set('sort', filters.sort)

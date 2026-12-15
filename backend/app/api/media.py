@@ -222,6 +222,48 @@ def _splice_group_members(
     return result
 
 
+def _page_collection_files(db, units, visible, ordering, start, page_size):
+    """Expand ordered units before applying the Viewer card limit."""
+    ranked = units.order_by(None).with_entities(
+        MediaItem.id.label("id"), func.row_number().over(order_by=ordering).label("rank"),
+    ).cte()
+    first_membership = db.query(
+        MediaGroupItem.media_id.label("media_id"),
+        func.min(MediaGroupItem.group_id).label("group_id"),
+    ).group_by(MediaGroupItem.media_id).cte()
+    member_collection = first_membership.alias()
+    visible_ids = visible.with_entities(MediaItem.id.label("id")).cte()
+    members = (
+        db.query(
+            MediaGroupItem.media_id.label("id"),
+            ranked.c.rank.label("rank"),
+            MediaGroupItem.sort_order.label("position"),
+        )
+        .select_from(ranked)
+        .join(first_membership, first_membership.c.media_id == ranked.c.id)
+        .join(MediaGroupItem, MediaGroupItem.group_id == first_membership.c.group_id)
+        .join(member_collection, member_collection.c.media_id == MediaGroupItem.media_id)
+        .join(
+            visible_ids,
+            visible_ids.c.id == MediaGroupItem.media_id,
+        )
+        .filter(
+            MediaGroupItem.media_id != ranked.c.id,
+            member_collection.c.group_id == MediaGroupItem.group_id,
+        )
+    )
+    expanded = db.query(
+        ranked.c.id.label("id"), ranked.c.rank.label("rank"), literal(-1).label("position"),
+    ).union_all(members).subquery()
+    total = db.query(func.count()).select_from(expanded).scalar()
+    page_items = (
+        db.query(MediaItem).join(expanded, expanded.c.id == MediaItem.id)
+        .order_by(expanded.c.rank, expanded.c.position, expanded.c.id)
+        .offset(start).limit(page_size).all()
+    )
+    return page_items, total
+
+
 @router.get("", response_model=MediaListOut)
 def list_media(
     page: int = Query(1, ge=1),
@@ -238,6 +280,7 @@ def list_media(
     exclude_id: int | None = None,
     collections_only: bool = False,
     collection_covers: bool = False,
+    paginate_files: bool = False,
     add_to_collection: int | None = None,
     sort: str = "date_desc",
     tag_mode: str = "and",
@@ -305,7 +348,6 @@ def list_media(
     if add_to_collection is None:
         query = query.filter(_unit_filter(db))
 
-    total = query.count()
     start = (page - 1) * page_size
 
     if sort == "random":
@@ -315,12 +357,7 @@ def list_media(
         mix = (mix & 0x7FFFFFFF) or 1
         # Seed enters before multiply so different seeds reshuffle strongly.
         order_key = ((MediaItem.id + literal(mix)) * literal(2654435761)) % literal(2147483647)
-        page_items = (
-            query.order_by(order_key.asc(), MediaItem.id.asc())
-            .offset(start)
-            .limit(page_size)
-            .all()
-        )
+        order_by = [order_key.asc(), MediaItem.id.asc()]
     else:
         if sort in ("rating_desc", "rating_asc"):
             avg_ratings = (
@@ -344,11 +381,16 @@ def list_media(
             order_by = [MediaItem.scraped_at.asc(), MediaItem.id.asc()]
         else:
             order_by = [MediaItem.scraped_at.desc(), MediaItem.id.desc()]
+    exact_files = paginate_files and not collection_covers and add_to_collection is None
+    if exact_files:
+        page_items, total = _page_collection_files(db, query, base_query, order_by, start, page_size)
+    else:
+        total = query.count()
         page_items = query.order_by(*order_by).offset(start).limit(page_size).all()
 
     # Members visible under the same filters: check only ids the splice needs.
     navigation_ids = None
-    if add_to_collection is None:
+    if add_to_collection is None and not exact_files:
         expanded = _splice_group_members(db, page_items, visibility_query=base_query)
         if collection_covers:
             navigation_ids = [item.id for item in expanded]

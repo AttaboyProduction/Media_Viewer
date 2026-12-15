@@ -434,6 +434,7 @@ export default function ViewerPage() {
         seed: sort === 'random' ? randomSeed : undefined,
         collections_only: collectionsOnly,
         collection_covers: collectionCovers,
+        paginate_files: true,
       }),
     enabled: mediaQueryEnabled,
     // Keep the visible page while refetching (no "Loading..." blank on tag clicks or paging),
@@ -443,6 +444,7 @@ export default function ViewerPage() {
       const prev = previousQuery.queryKey
       const sameHideFilters =
         prev[0] === 'media' &&
+        prev[2] === pageSize &&
         prev[15] === collectionsOnly &&
         prev[16] === collectionCovers &&
         prev[7] === includeDiscarded &&
@@ -532,6 +534,7 @@ export default function ViewerPage() {
             seed: sort === 'random' ? randomSeed : undefined,
             collections_only: collectionsOnly,
             collection_covers: collectionCovers,
+            paginate_files: true,
           }),
       })
     },
@@ -824,6 +827,7 @@ export default function ViewerPage() {
             seed: sort === 'random' ? randomSeed : undefined,
             collections_only: collectionsOnly,
             collection_covers: collectionCovers,
+            paginate_files: true,
           }),
       })
     },
