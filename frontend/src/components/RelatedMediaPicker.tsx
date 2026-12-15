@@ -1,8 +1,8 @@
 import { t } from '../i18n'
-import { useCallback, useEffect, useMemo, useState, type MouseEvent as ReactMouseEvent } from 'react'
+import { useCallback, useEffect, useMemo, useState, type MouseEvent as ReactMouseEvent, type ReactNode } from 'react'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 
-import { fetchAppSettings, fetchMedia, markRelated, type TagMatchMode } from '../api/client'
+import { fetchAppSettings, fetchMedia, fetchMediaById, markRelated, type TagMatchMode } from '../api/client'
 import { useConfirm } from '../context/ConfirmContext'
 import { useMediaMultiSelect } from '../hooks/useMediaMultiSelect'
 import { usePageClamp } from '../hooks/usePageClamp'
@@ -65,17 +65,29 @@ function RelatedCard({
 export default function RelatedMediaPicker({
   sourceId,
   initialTags,
+  collection,
 }: {
   sourceId: number
   initialTags: string[]
+  collection?: {
+    id?: number
+    loadSuggestions?: (id: number, limit: number, direction: 'after' | 'before') => Promise<number[]>
+    busy: boolean
+    actionLabel: string
+    selector: ReactNode
+    onSave: (ids: number[]) => void
+  }
 }) {
   const queryClient = useQueryClient()
   const { confirm } = useConfirm()
+  const collectionFilter = collection ? collection.id ?? 0 : undefined
+  const [browseLibrary, setBrowseLibrary] = useState(false)
+  const [suggestionDirection, setSuggestionDirection] = useState<'after' | 'before'>('after')
   const [selectedTags, setSelectedTags] = useState<string[]>(initialTags)
   const [tagMode, setTagMode] = useState<TagMatchMode>('and')
   const [page, setPage] = useState(1)
   const [tagsExpanded, setTagsExpanded] = useState(false)
-  const [pickerOpen, setPickerOpen] = useState(false)
+  const [pickerOpen, setPickerOpen] = useState(!!collection)
   const [localId, setLocalId] = useState('')
   const [kind, setKind] = useState<'identical' | 'similar'>('identical')
   const [hideExcluded, setHideExcluded] = useState<boolean | null>(null)
@@ -117,9 +129,20 @@ export default function RelatedMediaPicker({
     setHideExcluded(appSettings.viewer_hide_excluded_tags)
   }, [appSettings, hideExcluded])
 
-  const { data, isLoading, isFetching, error } = useQuery({
+  const showSuggestions = !!collection?.loadSuggestions && !browseLibrary && selectedTags.length === 0
+  const suggestions = useQuery({
+    queryKey: ['media', 'collection-suggestions', sourceId, suggestionDirection],
+    enabled: showSuggestions,
+    queryFn: async () => {
+      const ids = await collection?.loadSuggestions?.(sourceId, PAGE_SIZE, suggestionDirection) ?? []
+      const items = (await Promise.all(ids.map(fetchMediaById))).filter((item) => !item.is_discarded)
+      return { items, total: items.length, page: 1 }
+    },
+  })
+  const library = useQuery({
     queryKey: [
       'related-pick',
+      collectionFilter,
       sourceId,
       page,
       selectedTags,
@@ -136,18 +159,20 @@ export default function RelatedMediaPicker({
         tags: selectedTags,
         tag_mode: tagMode,
         sort: 'date_desc',
-        include_discarded: true,
+        include_discarded: collectionFilter === undefined,
+        add_to_collection: collectionFilter,
         exclude_id: sourceId,
         exclude_tags: mediaExcludeTags,
         exclude_tag_groups: hideExcluded ? hiddenGroupKeys : undefined,
       }),
-    enabled: pickerOpen && hideExcluded !== null,
+    enabled: pickerOpen && hideExcluded !== null && !showSuggestions,
   })
+  const { data, isLoading, isFetching, error } = showSuggestions ? suggestions : library
 
   const items = data?.items ?? []
   const pageIds = items.map((item) => item.id)
   const {
-    selectMode,
+    selectMode: manuallySelecting,
     selectedIds,
     setSelectedIds,
     onSelectPointerDown,
@@ -156,10 +181,15 @@ export default function RelatedMediaPicker({
     exitSelectMode,
   } = useMediaMultiSelect(pageIds)
 
+  const selectMode = !!collection || manuallySelecting
+  useEffect(() => {
+    if (collectionFilter !== undefined) enterSelectMode()
+  }, [collectionFilter, enterSelectMode])
+
   // Keep Select across pages; clear when the filtered set changes.
   useEffect(() => {
-    clearSelection()
-  }, [selectedTags, tagMode, hideExcluded, clearSelection])
+    if (collectionFilter === undefined) clearSelection()
+  }, [selectedTags, tagMode, hideExcluded, clearSelection, collectionFilter])
 
   const totalPages = data ? paginationTotalPages(data.total, PAGE_SIZE) : 1
   usePageClamp(page, data ? totalPages : page, setPage)
@@ -169,6 +199,7 @@ export default function RelatedMediaPicker({
       queryClient.fetchQuery({
         queryKey: [
           'related-pick',
+          collectionFilter,
           sourceId,
           target,
           selectedTags,
@@ -185,7 +216,8 @@ export default function RelatedMediaPicker({
             tags: selectedTags,
             tag_mode: tagMode,
             sort: 'date_desc',
-            include_discarded: true,
+            include_discarded: collectionFilter === undefined,
+            add_to_collection: collectionFilter,
             exclude_id: sourceId,
             exclude_tags: mediaExcludeTags,
             exclude_tag_groups: hideExcluded ? hiddenGroupKeys : undefined,
@@ -193,6 +225,7 @@ export default function RelatedMediaPicker({
       }),
     [
       queryClient,
+      collectionFilter,
       sourceId,
       selectedTags,
       tagMode,
@@ -204,7 +237,7 @@ export default function RelatedMediaPicker({
   )
   usePreviewPageWindow({
     scope: 'related-pick',
-    enabled: pickerOpen && hideExcluded !== null && data?.page === page,
+    enabled: pickerOpen && !showSuggestions && hideExcluded !== null && data?.page === page,
     sessionKey: JSON.stringify({
       sourceId,
       selectedTags,
@@ -288,6 +321,16 @@ export default function RelatedMediaPicker({
 
   return (
     <div className="related-pick">
+      {collection && (
+        <div className="media-group-cell-actions collection-picker-actions">
+          {collection.selector}
+          <button type="button" className="btn btn-small btn-primary"
+            disabled={collection.busy || (collection.id === undefined && selectedIds.length === 0)}
+            onClick={() => collection.onSave(selectedIds)}>
+            {collection.actionLabel}{selectedIds.length > 0 && ` (+${selectedIds.length})`}
+          </button>
+        </div>
+      )}
       {!pickerOpen && (
         <>
           <form
@@ -356,9 +399,30 @@ export default function RelatedMediaPicker({
             },
             toolbarActions: (
               <>
-                <button type="button" className="btn btn-small btn-primary" onClick={closePicker}>
+                {showSuggestions && (['after', 'before'] as const).map((direction) => (
+                  <button
+                    key={direction}
+                    type="button"
+                    className={`btn btn-small${suggestionDirection === direction ? ' btn-primary' : ''}`}
+                    aria-pressed={suggestionDirection === direction}
+                    onClick={() => setSuggestionDirection(direction)}
+                  >
+                    {t(direction === 'after' ? 'Added after' : 'Added before')}
+                  </button>
+                ))}
+                {collection?.loadSuggestions && (
+                  <button type="button" className="btn btn-small" onClick={() => {
+                    setBrowseLibrary((current) => !current)
+                    setSelectedTags([])
+                    setPage(1)
+                  }}>
+                    {t(showSuggestions ? 'Browse library' : 'Show nearby files')}
+                  </button>
+                )}
+                {!collection && <button type="button" className="btn btn-small btn-primary" onClick={closePicker}>
                   Done selecting
-                </button>
+                </button>}
+
                 <button
                   type="button"
                   className={`btn btn-small${hideExcluded && hasHiddenConfig ? ' btn-primary' : ''}`}
@@ -383,7 +447,7 @@ export default function RelatedMediaPicker({
             ),
           }}
           beforeGrid={
-            <MediaBulkBar
+            !collection ? <MediaBulkBar
               selectedCount={selectedIds.length}
               busy={markBusy}
               markError={markError}
@@ -392,7 +456,7 @@ export default function RelatedMediaPicker({
               onDownload={() => void handleBulkDownload()}
               onShare={() => void handleBulkShare()}
               transferMessage={transferMessage}
-            />
+            /> : null
           }
           empty={
             showLoading ? (

@@ -1,7 +1,7 @@
 import { useMemo, useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
+import { useQuery, useQueryClient } from '@tanstack/react-query'
 
-import { fetchTags } from '../../api/client'
+import { createMediaGroup, fetchTags } from '../../api/client'
 import type { Tag } from '../../types'
 import { t, tf } from '../../i18n'
 import { SearchableTagMultiSelect } from '../TagChipSelect'
@@ -21,6 +21,10 @@ interface Props {
   markError?: string | null
   /** Library grids link the selection to itself and need two files. */
   markMin?: number
+  /** Ordered selected ids (grid order) for creating a collection. */
+  selectedIds?: number[]
+  /** Current page items, so the selection can be ordered for the group. */
+  items?: readonly { id: number }[]
 }
 
 /** Selection actions under a media grid. Discard and delete render only when those handlers are set. */
@@ -37,6 +41,8 @@ export default function MediaBulkBar({
   deletePending = false,
   markError,
   markMin = 2,
+  selectedIds,
+  items,
 }: Props) {
   const markDisabled = selectedCount < markMin || busy
   const markTitle =
@@ -66,6 +72,28 @@ export default function MediaBulkBar({
   }
 
   const showMark = selectedCount >= markMin
+  const queryClient = useQueryClient()
+  const [groupBusy, setGroupBusy] = useState(false)
+  const [groupError, setGroupError] = useState<string | null>(null)
+  const showGroup = (selectedIds?.length ?? 0) >= 2
+
+  const handleCreateGroup = async () => {
+    if (!selectedIds?.length || !items?.length || groupBusy) return
+    const idsInPageOrder = items
+      .map((item) => item.id)
+      .filter((id) => selectedIds.includes(id))
+    setGroupBusy(true)
+    setGroupError(null)
+    try {
+      await createMediaGroup(idsInPageOrder)
+      queryClient.invalidateQueries({ queryKey: ['media'] })
+      queryClient.invalidateQueries({ queryKey: ['media-groups'] })
+    } catch (err) {
+      setGroupError(err instanceof Error ? err.message : t('Could not create collection'))
+    } finally {
+      setGroupBusy(false)
+    }
+  }
 
   return (
     <div className="recent-scrape-bulk-bar-wrap">
@@ -124,6 +152,18 @@ export default function MediaBulkBar({
             </button>
           </>
         )}
+        {showGroup && (
+          <button
+            type="button"
+            className="btn btn-small"
+            disabled={busy || groupBusy}
+            title={t('Collect these files to view them together')}
+            onClick={() => void handleCreateGroup()}
+          >
+            {groupBusy ? t('Collecting…') : t('Make collection')}
+          </button>
+        )}
+        {groupError && <span className="error">{groupError}</span>}
         {markError && <span className="error">{markError}</span>}
         {transferMessage && <span className="error">{transferMessage}</span>}
         {onDiscard && (

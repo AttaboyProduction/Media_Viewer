@@ -3,6 +3,8 @@ import type {
   DuplicateAction,
   DuplicateGroup,
   DuplicateReview,
+  MediaGroup,
+  MediaGroupMoveDirection,
   MediaItem,
   MediaListResponse,
   Rating,
@@ -43,6 +45,9 @@ export interface MediaFilters {
   exclude_tags?: string[]
   exclude_tag_groups?: string[]
   exclude_id?: number
+  collections_only?: boolean
+  collection_covers?: boolean
+  add_to_collection?: number
   sort?: string
   /** Frozen max media id; omit on page 1 to establish a new browse session. */
   cursor?: number | null
@@ -67,6 +72,9 @@ export function fetchMedia(filters: MediaFilters = {}) {
     params.set('exclude_tag_groups', filters.exclude_tag_groups.join(','))
   }
   if (filters.exclude_id) params.set('exclude_id', String(filters.exclude_id))
+  if (filters.collections_only) params.set('collections_only', 'true')
+  if (filters.collection_covers) params.set('collection_covers', 'true')
+  if (filters.add_to_collection != null) params.set('add_to_collection', String(filters.add_to_collection))
   if (filters.sort) params.set('sort', filters.sort)
   if (filters.cursor != null) params.set('cursor', String(filters.cursor))
   if (filters.seed != null) params.set('seed', String(filters.seed))
@@ -450,6 +458,68 @@ export function markRelatedMany(ids: number[], kind: 'identical' | 'similar') {
     method: 'POST',
     body: JSON.stringify({ ids, kind }),
   })
+}
+
+export function fetchMediaGroups() {
+  return request<{ groups: MediaGroup[] }>('/media/groups')
+}
+
+export function fetchMediaGroupsFor(mediaId: number) {
+  return request<{ groups: MediaGroup[] }>(`/media/${mediaId}/groups`).catch(
+    (error: Error) => {
+      if (error.message.includes('Not in a collection') || error.message.includes('404')) {
+        return { groups: [] }
+      }
+      throw error
+    },
+  )
+}
+
+export function createMediaGroup(ids: number[]) {
+  return request<MediaGroup>('/media/groups', {
+    method: 'POST',
+    body: JSON.stringify({ ids }),
+  })
+}
+
+export function addToMediaGroup(groupId: number, ids: number[], position?: number) {
+  return request<MediaGroup>(`/media/groups/${groupId}/items`, {
+    method: 'POST',
+    body: JSON.stringify(position != null ? { ids, position } : { ids }),
+  })
+}
+
+export function renameMediaGroup(groupId: number, name: string) {
+  return request<MediaGroup>(`/media/groups/${groupId}`, {
+    method: 'PATCH',
+    body: JSON.stringify({ name }),
+  })
+}
+
+export function reorderMediaGroup(groupId: number, ids: number[]) {
+  return request<MediaGroup>(`/media/groups/${groupId}/order`, {
+    method: 'PUT',
+    body: JSON.stringify({ ids }),
+  })
+}
+
+export function moveMediaGroupMember(
+  groupId: number,
+  mediaId: number,
+  direction: MediaGroupMoveDirection,
+) {
+  return request<MediaGroup>(`/media/groups/${groupId}/items/${mediaId}/move`, {
+    method: 'POST',
+    body: JSON.stringify({ direction }),
+  })
+}
+
+export function deleteMediaGroup(groupId: number) {
+  return request<void>(`/media/groups/${groupId}`, { method: 'DELETE' })
+}
+
+export function removeFromMediaCollection(mediaId: number, groupId: number) {
+  return request<void>(`/media/${mediaId}/groups/${groupId}`, { method: 'DELETE' })
 }
 
 import type { AppSettings } from '../types/appSettings'

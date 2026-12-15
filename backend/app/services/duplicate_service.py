@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from sqlalchemy.orm import Session, joinedload
 
-from backend.app.db.models import MediaItem, MediaTag, Rating
+from backend.app.db.models import MediaGroupItem, MediaItem, MediaTag, Rating
 from backend.app.schemas import DuplicateGroupOut
 from backend.app.services.app_settings import get_display_tag_aliases
 from backend.app.services.hash_service import classify_stored_hash
@@ -70,6 +70,11 @@ def list_duplicate_groups(db: Session) -> tuple[list[DuplicateGroupOut], list[Du
     )
     if not children:
         return [], []
+    # Files already kept together in one collection resolve that similarity:
+    # the user saw both and chose to group them — drop such pairs here.
+    groups_of: dict[int, set[int]] = {}
+    for row in db.query(MediaGroupItem.media_id, MediaGroupItem.group_id).all():
+        groups_of.setdefault(row.media_id, set()).add(row.group_id)
     primary_ids = {item.duplicate_of_id for item in children if item.duplicate_of_id}
     primaries = {
         item.id: item
@@ -86,6 +91,9 @@ def list_duplicate_groups(db: Session) -> tuple[list[DuplicateGroupOut], list[Du
         child.duplicate_kind = kind
         # User already chose to keep both — do not show in Resolve similar again.
         if kind == DISMISSED_KIND:
+            continue
+        child_groups = groups_of.get(child.id)
+        if child_groups and groups_of.get(primary.id, set()) & child_groups:
             continue
         bucket = identical_members if kind == "identical" else similar_members
         bucket.setdefault(primary.id, []).append(child)
@@ -118,12 +126,24 @@ def group_for_media(db: Session, media_id: int) -> DuplicateGroupOut | None:
     members = _children(db, primary.id)
     for child in members:
         child.duplicate_kind = _ensure_kind(child, primary)
+    # Pairs already sharing a collection are resolved by that collection.
+    pair_group_ids = [primary.id, *(m.id for m in members)]
+    groups_of: dict[int, set[int]] = {}
+    for row in (
+        db.query(MediaGroupItem.media_id, MediaGroupItem.group_id)
+        .filter(MediaGroupItem.media_id.in_(pair_group_ids))
+        .all()
+    ):
+        groups_of.setdefault(row.media_id, set()).add(row.group_id)
+    primary_groups = groups_of.get(primary.id, set())
     visible = [
         item
         for item in members
-        if not item.is_discarded and item.duplicate_kind != DISMISSED_KIND
+        if not item.is_discarded
+        and item.duplicate_kind != DISMISSED_KIND
+        and not (groups_of.get(item.id, set()) & primary_groups)
     ]
-    items = ([] if primary.is_discarded else [primary]) + visible
+    items = ([] if primary.is_discarded or primary_groups else [primary]) + visible
     if len(items) < 2:
         return None
     return DuplicateGroupOut(
@@ -189,6 +209,9 @@ def discard_duplicate_member(db: Session, media_id: int) -> MediaItem:
     media.duplicate_kind = None
     if children:
         _retarget_children(db, media.id, children[0].id)
+    from backend.app.services.media_group_service import remove_member
+
+    remove_member(db, media.id)
     db.flush()
     db.refresh(media)
     return media
@@ -259,6 +282,9 @@ def merge_identical(
         source.is_discarded = True
         source.duplicate_of_id = None
         source.duplicate_kind = None
+        from backend.app.services.media_group_service import remove_member
+
+        remove_member(db, source.id)
 
     if rating_from_id:
         user = get_local_user(db)

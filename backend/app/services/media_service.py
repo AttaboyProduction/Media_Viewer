@@ -7,8 +7,19 @@ from sqlalchemy import func, or_, select, union
 from sqlalchemy.orm import Session, joinedload
 
 from backend.app.config import settings
-from backend.app.db.models import MediaItem, MediaSourceUrl, MediaTag, Rating, Tag, TagAlias, TagGroup, TagGroupLink, User
-from backend.app.schemas import MediaSummary, MediaTagOut, RatingOut, TagGroupOut
+from backend.app.db.models import (
+    MediaGroupItem,
+    MediaItem,
+    MediaSourceUrl,
+    MediaTag,
+    Rating,
+    Tag,
+    TagAlias,
+    TagGroup,
+    TagGroupLink,
+    User,
+)
+from backend.app.schemas import MediaGroupRef, MediaSummary, MediaTagOut, RatingOut, TagGroupOut
 from backend.app.services.local_media import STORAGE_LINKED, STORAGE_MANAGED, file_uri_for_path
 from backend.app.services.tag_service import (
     adjust_usage_count,
@@ -263,6 +274,38 @@ def build_media_summaries(
     ):
         extra_urls[media_id].append(url)
 
+    groups_by_media: dict[int, list[MediaGroupRef]] = {}
+    group_rows = (
+        db.query(MediaGroupItem)
+        .filter(MediaGroupItem.media_id.in_(media_ids))
+        .all()
+    )
+    if group_rows:
+        group_ids = {row.group_id for row in group_rows}
+        all_members = (
+            db.query(MediaGroupItem)
+            .filter(MediaGroupItem.group_id.in_(group_ids))
+            .order_by(MediaGroupItem.sort_order.asc(), MediaGroupItem.id.asc())
+            .all()
+        )
+        count_by_group: dict[int, int] = defaultdict(int)
+        min_order_by_group: dict[int, int] = {}
+        for member in all_members:
+            count_by_group[member.group_id] += 1
+            if member.group_id not in min_order_by_group or member.sort_order < min_order_by_group[member.group_id]:
+                min_order_by_group[member.group_id] = member.sort_order
+        for row in group_rows:
+            groups_by_media.setdefault(row.media_id, []).append(
+                MediaGroupRef(
+                    id=row.group_id,
+                    position=row.sort_order - min_order_by_group.get(row.group_id, 0),
+                    total=count_by_group.get(row.group_id, 1),
+                    anchor=row.sort_order == min_order_by_group.get(row.group_id, 0),
+                )
+            )
+        for refs in groups_by_media.values():
+            refs.sort(key=lambda ref: ref.id)
+
     ratings = _rating_outs(db, media_ids)
 
     summaries: list[MediaSummary] = []
@@ -310,6 +353,7 @@ def build_media_summaries(
                 duplicate_kind=(
                     None if media.duplicate_kind == "dismissed" else media.duplicate_kind
                 ),
+                groups=groups_by_media.get(media.id, []),
                 file_size=media.file_size,
                 source_posted_at=media.source_posted_at,
             )
@@ -608,6 +652,9 @@ def _delete_media_rows(db: Session, media: MediaItem) -> Path | None:
         {"duplicate_of_id": None, "duplicate_kind": None},
         synchronize_session=False,
     )
+    from backend.app.services.media_group_service import remove_member
+
+    remove_member(db, media.id)
     db.delete(media)
     from backend.app.services.preview_cache import delete_previews
 
@@ -769,6 +816,9 @@ def bulk_media_action(
                 {"duplicate_of_id": None, "duplicate_kind": None},
                 synchronize_session=False,
             )
+        from backend.app.services.media_group_service import discard_side_effect
+
+        discard_side_effect(db, processed)
     elif action == "delete":
         for media_id in processed:
             path = _delete_media_rows(db, by_id[media_id])

@@ -51,6 +51,13 @@ class RatingOut(BaseModel):
     rating_count: int = 0
 
 
+class MediaGroupRef(BaseModel):
+    id: int
+    position: int
+    total: int
+    anchor: bool
+
+
 class MediaSummary(BaseModel):
     id: int
     source_post_id: str
@@ -66,6 +73,7 @@ class MediaSummary(BaseModel):
     rating: RatingOut
     duplicate_of_id: int | None = None
     duplicate_kind: str | None = None
+    groups: list[MediaGroupRef] = Field(default_factory=list)
     file_size: int | None = None
     source_posted_at: datetime | None = None
 
@@ -73,6 +81,7 @@ class MediaSummary(BaseModel):
 
 
 class MediaListOut(BaseModel):
+    navigation_ids: list[int] | None = None
     items: list[MediaSummary]
     total: int
     page: int
@@ -339,6 +348,39 @@ class ExtensionFileIn(BaseModel):
 
 class DuplicateActionRequest(BaseModel):
     action: Literal["keep_both", "discard", "discard_new", "discard_old"]
+
+
+class MediaGroupOut(BaseModel):
+    name: str | None = None
+    id: int
+    items: list[MediaSummary]
+    # First member under the current order — the group's list anchor.
+    anchor_id: int
+
+
+class MediaGroupCreateRequest(BaseModel):
+    ids: list[int] = Field(min_length=2, max_length=100)
+
+
+class MediaGroupAddRequest(BaseModel):
+    ids: list[int] = Field(min_length=1, max_length=100)
+    position: int | None = None
+
+
+class MediaGroupRenameRequest(BaseModel):
+    name: str = Field(max_length=120)
+
+
+class MediaGroupReorderRequest(BaseModel):
+    ids: list[int] = Field(min_length=2, max_length=100)
+
+
+class MediaGroupMoveRequest(BaseModel):
+    direction: Literal["earlier", "later"]
+
+
+class MediaGroupListOut(BaseModel):
+    groups: list[MediaGroupOut]
 
 
 class DuplicateGroupOut(BaseModel):

@@ -16,6 +16,8 @@ import {
 } from '../api/client'
 import ContentHideMedia from './ContentHideMedia'
 import DuplicateGroupCard from './DuplicateGroupCard'
+import MediaGroupStrip from './MediaGroupStrip'
+import CollectionPicker from './CollectionPicker'
 import MediaViewerChrome from './MediaViewerChrome'
 import RelatedMediaPicker from './RelatedMediaPicker'
 import StarRating from './StarRating'
@@ -52,6 +54,7 @@ interface Props {
   /** Move one file; may load the previous/next page when at a page edge. */
   onNavigateAdjacent: (direction: 'prev' | 'next') => void | Promise<void>
   selectedFilterTags?: string[]
+  loadCollectionSuggestions?: (id: number, limit: number, direction: 'after' | 'before') => Promise<number[]>
   onToggleViewerFilter?: (name: string) => void
   /** Above resolve-similar overlay and nested inside another detail modal. */
   stackElevated?: boolean
@@ -85,6 +88,7 @@ export default function MediaDetailModal({
   onClose,
   onNavigateAdjacent,
   selectedFilterTags,
+  loadCollectionSuggestions,
   onToggleViewerFilter,
   stackElevated = false,
 }: Props) {
@@ -93,6 +97,7 @@ export default function MediaDetailModal({
   const { isLocked, revealForMedia, revealing } = useContentHide()
   const [newUrl, setNewUrl] = useState('')
   const [relatedOpen, setRelatedOpen] = useState(false)
+  const [collectionOpen, setCollectionOpen] = useState(false)
   const [expanded, setExpanded] = useState(false)
   const [navBusy, setNavBusy] = useState(false)
   const [urlAddOpen, setUrlAddOpen] = useState(false)
@@ -220,6 +225,7 @@ export default function MediaDetailModal({
       queryClient.invalidateQueries({ queryKey: ['duplicates'] })
     },
   })
+  const [compareGroupId, setCompareGroupId] = useState<number | null>(null)
   const isLinked = media?.storage_kind === 'linked'
   const actionBusy =
     discardMutation.isPending ||
@@ -265,6 +271,8 @@ export default function MediaDetailModal({
     setUrlAddOpen(false)
     setNewUrl('')
     setRelatedOpen(false)
+    setCollectionOpen(false)
+    setCompareGroupId(null)
     setZoom(1)
     setRotationDeg(0)
     setNaturalSize({ w: 0, h: 0 })
@@ -721,6 +729,7 @@ export default function MediaDetailModal({
                 className={`btn btn-small${relatedOpen ? ' btn-primary' : ''}`}
                 disabled={busy}
                 onClick={() => {
+                  setCollectionOpen(false)
                   setRelatedOpen((open) => {
                     const next = !open
                     if (next) setExpanded(false)
@@ -730,6 +739,19 @@ export default function MediaDetailModal({
                 aria-expanded={relatedOpen}
               >
                 {t('Add related files')}
+              </button>
+              <button
+                type="button"
+                className={`btn btn-small${collectionOpen ? ' btn-primary' : ''}`}
+                disabled={busy || media.is_discarded}
+                aria-expanded={collectionOpen}
+                onClick={() => {
+                  setRelatedOpen(false)
+                  setExpanded(false)
+                  setCollectionOpen(!collectionOpen)
+                }}
+              >
+                {t('Add to collection')}
               </button>
             </div>
             <div className="modal-viewer-info-actions-row">
@@ -1061,6 +1083,12 @@ export default function MediaDetailModal({
             onToggleViewerFilter={onToggleViewerFilter}
           />
         )}
+        <MediaGroupStrip
+          mediaId={media.id}
+          onOpenMember={(id) => {
+            if (id !== media.id) setCompareGroupId(id)
+          }}
+        />
         {refreshTagsMutation.isError && (
           <div className="error">
             {refreshTagsMutation.error instanceof Error
@@ -1088,6 +1116,10 @@ export default function MediaDetailModal({
               ? deleteLocalFileMutation.error.message
               : t('Delete from folder failed')}
           </div>
+        )}
+        {collectionOpen && !media.is_discarded && (
+          <CollectionPicker key={media.id} mediaId={media.id} loadSuggestions={loadCollectionSuggestions}
+            onSaved={() => setCollectionOpen(false)} />
         )}
         {relatedOpen && (
           <div className="duplicate-detail">
@@ -1141,6 +1173,22 @@ export default function MediaDetailModal({
           )}
         </div>
       </div>
+      {compareGroupId !== null ? (
+        <MediaDetailModal
+          mediaId={compareGroupId}
+          fileIndex={fileIndex}
+          fileTotal={fileTotal}
+          canPrev={canPrev}
+          canNext={canNext}
+          stackElevated
+          onClose={() => {
+            setCompareGroupId(null)
+            queryClient.invalidateQueries({ queryKey: ['media-group'] })
+            queryClient.invalidateQueries({ queryKey: ['media'] })
+          }}
+          onNavigateAdjacent={onNavigateAdjacent}
+        />
+      ) : null}
     </div>
   )
 }

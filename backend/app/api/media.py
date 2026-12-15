@@ -5,7 +5,7 @@ from fastapi.responses import FileResponse
 from sqlalchemy import case, exists, func, literal
 from sqlalchemy.orm import Session
 
-from backend.app.db.models import MediaItem, Rating
+from backend.app.db.models import MediaGroup, MediaGroupItem, MediaItem, Rating
 from backend.app.api.guards import require_scrape_page
 from backend.app.db.session import get_db
 from backend.app.schemas import (
@@ -21,6 +21,13 @@ from backend.app.schemas import (
     MediaBulkActionRequest,
     MediaBulkTagsOut,
     MediaBulkTagsRequest,
+    MediaGroupAddRequest,
+    MediaGroupCreateRequest,
+    MediaGroupListOut,
+    MediaGroupMoveRequest,
+    MediaGroupOut,
+    MediaGroupReorderRequest,
+    MediaGroupRenameRequest,
     MediaListOut,
     MediaSummary,
     MediaTagsUpdate,
@@ -28,6 +35,7 @@ from backend.app.schemas import (
     RatingOut,
     RatingUpdate,
 )
+from backend.app.services import media_group_service
 from backend.app.services.duplicate_service import (
     group_for_media,
     keep_group_members,
@@ -63,6 +71,157 @@ def _split_csv(raw: str | None) -> list[str]:
     return [part.strip() for part in (raw or "").split(",") if part.strip()]
 
 
+def _anchor_key(media: MediaItem) -> tuple:
+    """Group anchor position key: posted date (else scrape date), scrape date, newest id first."""
+    return (
+        media.source_posted_at or media.scraped_at,
+        media.scraped_at,
+        -media.id,
+    )
+
+
+def _unit_filter(db: Session):
+    """SQL filter selecting display units: every ungrouped row + one head row per group.
+
+    A file in several collections displays in its lowest-id collection only.
+    A collection's head is its first member (min ``media_group_items.sort_order``)
+    whose display collection is this one; the whole collection renders at the
+    head's list position, so a story takes one grid slot ordered by that file's data.
+    """
+    from sqlalchemy import exists, select
+    from sqlalchemy.orm import aliased
+
+    other = aliased(MediaGroupItem)
+    has_lower = exists().where(
+        (other.media_id == MediaGroupItem.media_id)
+        & (other.group_id < MediaGroupItem.group_id)
+    )
+    # (group_id, media_id, sort_order) rows whose group is that file's display collection.
+    display_rows = (
+        select(
+            MediaGroupItem.group_id,
+            MediaGroupItem.media_id,
+            MediaGroupItem.sort_order,
+        )
+        .where(~has_lower)
+        .subquery()
+    )
+    min_orders = (
+        select(
+            display_rows.c.group_id,
+            func.min(display_rows.c.sort_order).label("min_order"),
+        )
+        .group_by(display_rows.c.group_id)
+        .subquery()
+    )
+    head_ids = (
+        select(display_rows.c.media_id)
+        .join(
+            min_orders,
+            (display_rows.c.group_id == min_orders.c.group_id)
+            & (display_rows.c.sort_order == min_orders.c.min_order),
+        )
+    )
+    member_ids = select(MediaGroupItem.media_id)
+    return (
+        ~MediaItem.id.in_(member_ids.scalar_subquery())
+        | MediaItem.id.in_(head_ids.scalar_subquery())
+    )
+
+
+def _splice_group_members(
+    db: Session,
+    page_items: list[MediaItem],
+    visibility_query=None,
+) -> list[MediaItem]:
+    """Insert each unit's collection members (stored order) right after its head.
+
+    Every fetched id that also has a ``media_group_items`` row is a collection
+    head — the unit query only returns ungrouped rows or heads, and each file
+    displays in its lowest-id collection. Members hidden by the current
+    filters (content-hide, tags, discarded) stay out: each candidate is probed
+    against ``visibility_query`` (the pre-unit-filter query, so rating sort's
+    outerjoin is not needed).
+    """
+    if not page_items:
+        return page_items
+    unit_rows = (
+        db.query(MediaGroupItem)
+        .filter(MediaGroupItem.media_id.in_([item.id for item in page_items]))
+        .all()
+    )
+    if not unit_rows:
+        return page_items
+    # Each file displays in its lowest-id collection on this page; the unit
+    # query returns only ungrouped rows or heads of that display collection,
+    # so any fetched row with a membership heads its display collection.
+    head_group_by_media: dict[int, int] = {}
+    for row in unit_rows:
+        current = head_group_by_media.get(row.media_id)
+        if current is None or row.group_id < current:
+            head_group_by_media[row.media_id] = row.group_id
+    splice_group_ids = set(head_group_by_media.values())
+    group_ids = {row.group_id for row in unit_rows if row.group_id in splice_group_ids}
+    extra_rows = (
+        db.query(MediaGroupItem)
+        .filter(MediaGroupItem.group_id.in_(group_ids))
+        .order_by(MediaGroupItem.sort_order.asc(), MediaGroupItem.id.asc())
+        .all()
+    )
+    extra_by_group: dict[int, list[int]] = {}
+    candidate_ids = {row.media_id for row in extra_rows}
+    page_ids = {item.id for item in page_items}
+    # Global display collection per candidate: min group over all memberships.
+    display_global: dict[int, int] = {}
+    if candidate_ids:
+        for media_id, min_group in (
+            db.query(
+                MediaGroupItem.media_id,
+                func.min(MediaGroupItem.group_id).label("min_group"),
+            )
+            .filter(MediaGroupItem.media_id.in_(candidate_ids))
+            .group_by(MediaGroupItem.media_id)
+            .all()
+        ):
+            display_global[media_id] = int(min_group)
+    for row in extra_rows:
+        # Heads/ungrouped rows already render at their own list slot.
+        if row.media_id in page_ids:
+            continue
+        # This file's display collection is elsewhere (a lower-id membership):
+        # do not splice it twice; its collection renders at its own head.
+        if display_global.get(row.media_id, row.group_id) != row.group_id:
+            continue
+        extra_by_group.setdefault(row.group_id, []).append(row.media_id)
+    needed_ids = [mid for ids in extra_by_group.values() for mid in ids]
+    if needed_ids and visibility_query is not None:
+        visible = {
+            row[0]
+            for row in visibility_query.with_entities(MediaItem.id)
+            .filter(MediaItem.id.in_(needed_ids))
+            .all()
+        }
+        extra_by_group = {
+            group_id: [mid for mid in ids if mid in visible]
+            for group_id, ids in extra_by_group.items()
+        }
+    media_by_id = {
+        item.id: item
+        for item in db.query(MediaItem).filter(MediaItem.id.in_(needed_ids)).all()
+    }
+    result: list[MediaItem] = []
+    for item in page_items:
+        result.append(item)
+        head_group = head_group_by_media.get(item.id)
+        if head_group is not None:
+            result.extend(
+                media_by_id[mid]
+                for mid in extra_by_group.get(head_group, [])
+                if mid in media_by_id
+            )
+    return result
+
+
 @router.get("", response_model=MediaListOut)
 def list_media(
     page: int = Query(1, ge=1),
@@ -77,6 +236,9 @@ def list_media(
     unrated_only: bool = False,
     include_discarded: bool = False,
     exclude_id: int | None = None,
+    collections_only: bool = False,
+    collection_covers: bool = False,
+    add_to_collection: int | None = None,
     sort: str = "date_desc",
     tag_mode: str = "and",
     cursor: int | None = Query(
@@ -130,6 +292,19 @@ def list_media(
             max_id = query.with_entities(func.max(MediaItem.id)).scalar()
             session_cursor = int(max_id) if max_id is not None else None
 
+    # A group is one display unit at its first member's position: filter out
+    # non-anchor members before paging, then splice members behind their anchor.
+    if add_to_collection is not None:
+        query = query.filter(~exists().where(
+            MediaGroupItem.media_id == MediaItem.id,
+            MediaGroupItem.group_id == add_to_collection,
+        ))
+    if collections_only:
+        query = query.filter(exists().where(MediaGroupItem.media_id == MediaItem.id))
+    base_query = query
+    if add_to_collection is None:
+        query = query.filter(_unit_filter(db))
+
     total = query.count()
     start = (page - 1) * page_size
 
@@ -171,7 +346,17 @@ def list_media(
             order_by = [MediaItem.scraped_at.desc(), MediaItem.id.desc()]
         page_items = query.order_by(*order_by).offset(start).limit(page_size).all()
 
+    # Members visible under the same filters: check only ids the splice needs.
+    navigation_ids = None
+    if add_to_collection is None:
+        expanded = _splice_group_members(db, page_items, visibility_query=base_query)
+        if collection_covers:
+            navigation_ids = [item.id for item in expanded]
+        else:
+            page_items = expanded
+
     return MediaListOut(
+        navigation_ids=navigation_ids,
         items=build_media_summaries(
             db, page_items, display_tag_aliases=get_display_tag_aliases()
         ),
@@ -260,6 +445,118 @@ def get_duplicate_group(media_id: int, db: Session = Depends(get_db)) -> Duplica
     if group is None:
         raise HTTPException(status_code=404, detail="No related files")
     return group
+
+
+@router.get("/groups", response_model=MediaGroupListOut)
+def list_media_groups(db: Session = Depends(get_db)) -> MediaGroupListOut:
+    return MediaGroupListOut(groups=media_group_service.list_groups(db))
+
+
+@router.post("/groups", response_model=MediaGroupOut)
+def create_media_group(payload: MediaGroupCreateRequest, db: Session = Depends(get_db)):
+    try:
+        group = media_group_service.create_group(db, payload.ids)
+        db.commit()
+    except ValueError as exc:
+        db.rollback()
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return group
+
+
+@router.get("/groups/{group_id}", response_model=MediaGroupOut)
+def get_media_group(group_id: int, db: Session = Depends(get_db)) -> MediaGroupOut:
+    group = db.query(MediaGroup).filter(MediaGroup.id == group_id).first()
+    if group is None:
+        raise HTTPException(status_code=404, detail="Group not found")
+    return media_group_service._out_for(db, group)
+
+
+@router.patch("/groups/{group_id}", response_model=MediaGroupOut)
+def rename_media_group(group_id: int, payload: MediaGroupRenameRequest, db: Session = Depends(get_db)):
+    group = db.get(MediaGroup, group_id)
+    if group is None:
+        raise HTTPException(status_code=404, detail="Group not found")
+    group.name = payload.name.strip() or None
+    result = media_group_service._out_for(db, group)
+    db.commit()
+    return result
+
+
+@router.post("/groups/{group_id}/items", response_model=MediaGroupOut)
+def add_media_group_items(
+    group_id: int, payload: MediaGroupAddRequest, db: Session = Depends(get_db)
+):
+    try:
+        group = media_group_service.add_members(db, group_id, payload.ids, payload.position)
+        db.commit()
+    except ValueError as exc:
+        db.rollback()
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return group
+
+
+@router.put("/groups/{group_id}/order", response_model=MediaGroupOut)
+def put_media_group_order(
+    group_id: int, payload: MediaGroupReorderRequest, db: Session = Depends(get_db)
+):
+    try:
+        group = media_group_service.reorder_members(db, group_id, payload.ids)
+        db.commit()
+    except ValueError as exc:
+        db.rollback()
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return group
+
+
+@router.delete("/groups/{group_id}", status_code=204)
+def delete_media_group(group_id: int, db: Session = Depends(get_db)) -> None:
+    group = db.query(MediaGroup).filter(MediaGroup.id == group_id).first()
+    if group is None:
+        raise HTTPException(status_code=404, detail="Group not found")
+    db.delete(group)
+    db.commit()
+
+
+@router.post("/groups/{group_id}/items/{media_id}/move", response_model=MediaGroupOut)
+def post_media_group_member_move(
+    group_id: int,
+    media_id: int,
+    payload: MediaGroupMoveRequest,
+    db: Session = Depends(get_db),
+):
+    try:
+        group = media_group_service.move_member(db, group_id, media_id, payload.direction)
+        db.commit()
+    except ValueError as exc:
+        db.rollback()
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    return group
+
+
+@router.get("/{media_id}/groups", response_model=MediaGroupListOut)
+def get_media_groups_for(media_id: int, db: Session = Depends(get_db)) -> MediaGroupListOut:
+    groups = media_group_service.groups_for_media(db, media_id)
+    if not groups:
+        raise HTTPException(status_code=404, detail="Not in a collection")
+    return MediaGroupListOut(groups=groups)
+
+
+@router.delete("/{media_id}/groups/{group_id}", status_code=204)
+def remove_media_from_collection(
+    media_id: int, group_id: int, db: Session = Depends(get_db)
+) -> None:
+    row = (
+        db.query(MediaGroupItem)
+        .filter(
+            MediaGroupItem.media_id == media_id,
+            MediaGroupItem.group_id == group_id,
+        )
+        .first()
+    )
+    if row is None:
+        raise HTTPException(status_code=404, detail="Not in this collection")
+    media_group_service.remove_member(db, media_id, group_id)
+    db.commit()
 
 
 @router.post("/{media_id}/related", response_model=DuplicateGroupOut)
@@ -450,6 +747,8 @@ def patch_discard(
             {"duplicate_of_id": None, "duplicate_kind": None},
             synchronize_session=False,
         )
+        # Leaving a group on discard; a group left with one file dissolves.
+        media_group_service.remove_member(db, media.id)
     db.commit()
     return build_media_summary(db, media, display_tag_aliases=get_display_tag_aliases())
 

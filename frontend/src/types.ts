@@ -26,6 +26,13 @@ export interface Rating {
 
 export type MediaStorageKind = 'managed' | 'linked'
 
+export interface MediaGroupRef {
+  id: number
+  position: number
+  total: number
+  anchor: boolean
+}
+
 export interface MediaItem {
   id: number
   source_post_id: string
@@ -41,11 +48,13 @@ export interface MediaItem {
   rating: Rating
   duplicate_of_id: number | null
   duplicate_kind: 'identical' | 'similar' | 'dismissed' | null
+  groups: MediaGroupRef[]
   file_size: number | null
   source_posted_at: string | null
 }
 
 export interface MediaListResponse {
+  navigation_ids?: number[] | null
   items: MediaItem[]
   total: number
   page: number
@@ -231,3 +240,12 @@ export interface DuplicateReview {
 }
 
 export type DuplicateAction = 'keep_both' | 'discard' | 'discard_new' | 'discard_old'
+
+export interface MediaGroup {
+  name: string | null
+  id: number
+  items: MediaItem[]
+  anchor_id: number
+}
+
+export type MediaGroupMoveDirection = 'earlier' | 'later'

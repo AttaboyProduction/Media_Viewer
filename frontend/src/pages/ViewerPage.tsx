@@ -83,6 +83,7 @@ const TILE_MIN: Record<GridThumbnailSize, number> = {
 
 function MediaCard({
   item,
+  coverOnly = false,
   onOpen,
   videoAutoplay,
   previewSize,
@@ -92,6 +93,7 @@ function MediaCard({
   onSelectPointerDown,
 }: {
   item: MediaItem
+  coverOnly?: boolean
   onOpen: () => void
   videoAutoplay: boolean
   previewSize: PreviewSize
@@ -156,6 +158,12 @@ function MediaCard({
             ? t(' · identical')
             : t(' · similar')
           : ''}
+        {item.groups.length > 0
+          ? coverOnly ? ` · ${t('Collection')}` : ` · ${tf('collection {position}/{total}', {
+              position: item.groups[0].position + 1,
+              total: item.groups[0].total,
+            })}`
+          : ''}
         {item.is_discarded ? (
           <>
             {' · '}
@@ -217,6 +225,20 @@ export default function ViewerPage() {
   const [includeDiscarded, setIncludeDiscarded] = useState<boolean | null>(null)
   const settingsReady = appSettings != null
   /** Device-local so leaving Viewer / alt-tab does not reset to Settings default. */
+  const [collectionsOnly, setCollectionsOnly] = useDevicePref('viewer_collections_only')
+  const [collectionCovers, setCollectionCovers] = useDevicePref('viewer_collection_covers')
+  const collectionOptionsRef = useRef<HTMLDetailsElement>(null)
+
+  useEffect(() => {
+    const closeOnOutsideClick = (event: PointerEvent) => {
+      const options = collectionOptionsRef.current
+      if (options?.open && event.target instanceof Node && !options.contains(event.target)) {
+        options.open = false
+      }
+    }
+    document.addEventListener('pointerdown', closeOnOutsideClick, true)
+    return () => document.removeEventListener('pointerdown', closeOnOutsideClick, true)
+  }, [])
   const [sort, setSort] = useDevicePref('viewer_sort', {
     ready: settingsReady,
     seed: appSettings?.viewer_sort ?? null,
@@ -387,6 +409,8 @@ export default function ViewerPage() {
       sort,
       requestCursor ?? null,
       sort === 'random' ? randomSeed : null,
+      collectionsOnly,
+      collectionCovers,
     ],
     queryFn: () =>
       fetchMedia({
@@ -402,6 +426,8 @@ export default function ViewerPage() {
         sort,
         cursor: requestCursor,
         seed: sort === 'random' ? randomSeed : undefined,
+        collections_only: collectionsOnly,
+        collection_covers: collectionCovers,
       }),
     enabled: mediaQueryEnabled,
     // Keep the visible page while refetching (no "Loading..." blank on tag clicks or paging),
@@ -411,6 +437,8 @@ export default function ViewerPage() {
       const prev = previousQuery.queryKey
       const sameHideFilters =
         prev[0] === 'media' &&
+        prev[15] === collectionsOnly &&
+        prev[16] === collectionCovers &&
         prev[7] === includeDiscarded &&
         prev[8] === hideExcluded &&
         JSON.stringify(prev[9]) === JSON.stringify(hiddenTagNames) &&
@@ -449,8 +477,14 @@ export default function ViewerPage() {
     totalPages,
     listIndex: detailListIndex,
   }
-  const canDetailPrev = detailCanNavigateAdjacent('prev', detailNavCtx)
-  const canDetailNext = detailCanNavigateAdjacent('next', detailNavCtx)
+  const detailIds = data?.navigation_ids ?? pageIds
+  const detailPosition = selectedId === null ? -1 : detailIds.indexOf(selectedId)
+  const canDetailPrev = detailPosition >= 0
+    ? detailPosition > 0 || page > 1
+    : detailCanNavigateAdjacent('prev', detailNavCtx)
+  const canDetailNext = detailPosition >= 0
+    ? detailPosition < detailIds.length - 1 || page < totalPages
+    : detailCanNavigateAdjacent('next', detailNavCtx)
 
   const fetchViewerPage = useCallback(
     async (targetPage: number) => {
@@ -473,6 +507,8 @@ export default function ViewerPage() {
           sort,
           cursor ?? null,
           sort === 'random' ? randomSeed : null,
+          collectionsOnly,
+          collectionCovers,
         ],
         queryFn: () =>
           fetchMedia({
@@ -488,6 +524,8 @@ export default function ViewerPage() {
             sort,
             cursor,
             seed: sort === 'random' ? randomSeed : undefined,
+            collections_only: collectionsOnly,
+            collection_covers: collectionCovers,
           }),
       })
     },
@@ -503,6 +541,8 @@ export default function ViewerPage() {
       hiddenTagNames,
       hiddenGroupKeys,
       mediaExcludeTags,
+      collectionsOnly,
+      collectionCovers,
       sort,
       listCursor,
       randomSeed,
@@ -514,29 +554,31 @@ export default function ViewerPage() {
       if (selectedId == null || pageSize == null) return
       const listIndex =
         fileIndex >= 0 ? fileIndex : detailListIndexRef.current
-      const local = pageIds.indexOf(selectedId)
+      const local = detailIds.indexOf(selectedId)
       if (local >= 0) {
         if (direction === 'next') {
-          if (local < pageIds.length - 1) {
-            setSelectedId(pageIds[local + 1])
+          if (local < detailIds.length - 1) {
+            setSelectedId(detailIds[local + 1])
             return
           }
           if (page >= totalPages) return
           const result = await fetchViewerPage(page + 1)
-          if (!result.items.length) return
+          const ids = result.navigation_ids ?? result.items.map((item) => item.id)
+          if (!ids.length) return
           goToPage(page + 1)
-          setSelectedId(result.items[0].id)
+          setSelectedId(ids[0])
           return
         }
         if (local > 0) {
-          setSelectedId(pageIds[local - 1])
+          setSelectedId(detailIds[local - 1])
           return
         }
         if (page <= 1) return
         const result = await fetchViewerPage(page - 1)
-        if (!result.items.length) return
+        const ids = result.navigation_ids ?? result.items.map((item) => item.id)
+        if (!ids.length) return
         goToPage(page - 1)
-        setSelectedId(result.items[result.items.length - 1].id)
+        setSelectedId(ids[ids.length - 1])
         return
       }
 
@@ -574,6 +616,7 @@ export default function ViewerPage() {
       selectedId,
       pageSize,
       fileIndex,
+      detailIds,
       pageIds,
       page,
       totalPages,
@@ -603,6 +646,8 @@ export default function ViewerPage() {
     ratingFilter,
     includeDiscarded,
     hideExcluded,
+    collectionsOnly,
+    collectionCovers,
     sort,
     clearSelection,
   ])
@@ -725,6 +770,8 @@ export default function ViewerPage() {
       hiddenTagNames,
       hiddenGroupKeys,
       mediaExcludeTags,
+      collectionsOnly,
+      collectionCovers,
       sort,
       listCursor,
       randomSeed,
@@ -752,6 +799,8 @@ export default function ViewerPage() {
           sort,
           cursor ?? null,
           sort === 'random' ? randomSeed : null,
+          collectionsOnly,
+          collectionCovers,
         ],
         queryFn: () =>
           fetchMedia({
@@ -767,6 +816,8 @@ export default function ViewerPage() {
             sort,
             cursor,
             seed: sort === 'random' ? randomSeed : undefined,
+            collections_only: collectionsOnly,
+            collection_covers: collectionCovers,
           }),
       })
     },
@@ -782,6 +833,8 @@ export default function ViewerPage() {
       hiddenTagNames,
       hiddenGroupKeys,
       mediaExcludeTags,
+      collectionsOnly,
+      collectionCovers,
       sort,
       listCursor,
       randomSeed,
@@ -869,6 +922,25 @@ export default function ViewerPage() {
           ) : null}
           <option value="random">{t('Random')}</option>
         </select>
+        <details ref={collectionOptionsRef} className="viewer-collection-options">
+          <summary className="btn">{t('Collections')}</summary>
+          <div className="panel viewer-collection-options-list">
+            <label>
+              <input type="checkbox" checked={collectionsOnly} onChange={(event) => {
+                setCollectionsOnly(event.target.checked)
+                resetBrowseSession()
+              }} />
+              {t('Collections only')}
+            </label>
+            <label>
+              <input type="checkbox" checked={collectionCovers} onChange={(event) => {
+                setCollectionCovers(event.target.checked)
+                resetBrowseSession()
+              }} />
+              {t('Collection covers only')}
+            </label>
+          </div>
+        </details>
         <button
           type="button"
           className={`btn${
@@ -977,6 +1049,8 @@ export default function ViewerPage() {
                 onDownload={() => void handleBulkDownload()}
                 onShare={() => void handleBulkShare()}
                 transferMessage={transferMessage}
+                selectedIds={[...selectedIds]}
+                items={data.items}
               />
             )}
             <MediaCollectionView
@@ -992,6 +1066,7 @@ export default function ViewerPage() {
               renderItem={(item) => (
                 <MediaCard
                   item={item}
+                  coverOnly={collectionCovers}
                   onOpen={() => setSelectedId(item.id)}
                   videoAutoplay={prefs.grid_video_autoplay}
                   previewSize={previewSize}
@@ -1076,12 +1151,15 @@ export default function ViewerPage() {
                 onDownload={() => void handleBulkDownload()}
                 onShare={() => void handleBulkShare()}
                 transferMessage={transferMessage}
+                selectedIds={[...selectedIds]}
+                items={data.items}
               />
             ) : undefined
           }
           renderItem={(item) => (
             <MediaCard
               item={item}
+              coverOnly={collectionCovers}
               onOpen={() => setSelectedId(item.id)}
               videoAutoplay={prefs.grid_video_autoplay}
               previewSize={previewSize}
@@ -1118,6 +1196,21 @@ export default function ViewerPage() {
           canNext={canDetailNext}
           onClose={() => setSelectedId(null)}
           onNavigateAdjacent={navigateDetailAdjacent}
+          loadCollectionSuggestions={async (id, limit, direction) => {
+            const index = detailIds.indexOf(id)
+            if (index < 0) return []
+            const step = (sort === 'date_desc') === (direction === 'after') ? -1 : 1
+            const ids = step === -1
+              ? detailIds.slice(Math.max(0, index - limit), index).reverse()
+              : detailIds.slice(index + 1, index + 1 + limit)
+            for (let next = page + step; ids.length < limit && next >= 1 && next <= totalPages; next += step) {
+              const result = await fetchViewerPage(next)
+              const nextIds = result.navigation_ids ?? result.items.map((item) => item.id)
+              const remaining = limit - ids.length
+              ids.push(...(step === -1 ? nextIds.slice(-remaining).reverse() : nextIds.slice(0, remaining)))
+            }
+            return ids
+          }}
           selectedFilterTags={selectedTags}
           onToggleViewerFilter={toggleTagFilter}
         />

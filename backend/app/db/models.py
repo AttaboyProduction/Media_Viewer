@@ -132,10 +132,57 @@ class MediaItem(Base):
         back_populates="media",
         cascade="all, delete-orphan",
     )
+    group_links: Mapped[list["MediaGroupItem"]] = relationship(
+        back_populates="media",
+        cascade="all, delete-orphan",
+    )
     duplicate_of: Mapped["MediaItem | None"] = relationship(
         remote_side="MediaItem.id",
         foreign_keys=[duplicate_of_id],
     )
+
+
+class MediaGroup(Base):
+    """Story group: separate files shown together as one sequence."""
+
+    __tablename__ = "media_groups"
+
+    name: Mapped[str | None] = mapped_column(String(120), nullable=True)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime,
+        server_default=func.now(),
+        nullable=False,
+    )
+
+    items: Mapped[list["MediaGroupItem"]] = relationship(
+        back_populates="group",
+        cascade="all, delete-orphan",
+        order_by="MediaGroupItem.sort_order",
+    )
+
+
+class MediaGroupItem(Base):
+    __tablename__ = "media_group_items"
+    __table_args__ = (UniqueConstraint("group_id", "media_id", name="uq_media_group_item"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    group_id: Mapped[int] = mapped_column(
+        ForeignKey("media_groups.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    media_id: Mapped[int] = mapped_column(
+        ForeignKey("media_items.id", ondelete="CASCADE"),
+        nullable=False,
+        index=True,
+    )
+    # 0..n-1 dense; min sort_order is the group anchor (its list position).
+    sort_order: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+
+    group: Mapped[MediaGroup] = relationship(back_populates="items")
+    media: Mapped["MediaItem"] = relationship(back_populates="group_links")
 
 
 class MediaSourceUrl(Base):

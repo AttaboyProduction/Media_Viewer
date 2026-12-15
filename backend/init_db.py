@@ -327,8 +327,38 @@ def _clear_stale_duplicate_marks_on_discarded(db) -> None:
         db.commit()
 
 
+def _dissolve_broken_media_groups(db) -> None:
+    """Remove groups that lost members (deleted files before group tables existed)."""
+    from sqlalchemy import func as sa_func
+
+    from backend.app.db.models import MediaGroup, MediaGroupItem
+
+    counts = dict(
+        db.query(MediaGroupItem.group_id, sa_func.count(MediaGroupItem.id)).group_by(
+            MediaGroupItem.group_id
+        ).all()
+    )
+    if not counts:
+        return
+    broken = [
+        group_id
+        for group_id, count in counts.items()
+        if count < 2
+    ]
+    if not broken:
+        return
+    db.query(MediaGroupItem).filter(MediaGroupItem.group_id.in_(broken)).delete(
+        synchronize_session=False
+    )
+    db.query(MediaGroup).filter(MediaGroup.id.in_(broken)).delete(synchronize_session=False)
+    db.commit()
+
+
 def init_db() -> None:
     Base.metadata.create_all(bind=engine)
+    if "name" not in {column["name"] for column in inspect(engine).get_columns("media_groups")}:
+        with engine.begin() as conn:
+            conn.execute(text("ALTER TABLE media_groups ADD COLUMN name VARCHAR(120)"))
     _ensure_media_item_columns()
     _ensure_media_items_autoincrement()
     _ensure_tag_group_columns()
@@ -344,6 +374,7 @@ def init_db() -> None:
         _backfill_strip_unknown_when_grouped(db)
         _backfill_tag_sort_orders(db)
         _clear_stale_duplicate_marks_on_discarded(db)
+        _dissolve_broken_media_groups(db)
     finally:
         db.close()
 

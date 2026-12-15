@@ -101,6 +101,7 @@ function RecentCard({
               ? ' · identical'
               : ' · similar'
             : ''}
+          {item.groups.length > 0 ? ` · ${tf('collection {position}/{total}', { position: item.groups[0].position + 1, total: item.groups[0].total })}` : ''}
           {item.is_discarded ? (
             <>
               {' · '}
@@ -528,6 +529,8 @@ export default function RecentScrapedMediaPanel() {
               onDownload={() => void handleBulkDownload()}
               onShare={() => void handleBulkShare()}
               transferMessage={transferMessage}
+              selectedIds={[...selectedIds]}
+              items={items}
             />
           ) : undefined
         }

@@ -2,7 +2,7 @@ import { t, tf } from '../i18n'
 import { useEffect, useMemo, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 
-import { keepDuplicates, mergeDuplicates, resolveDuplicate } from '../api/client'
+import { keepDuplicates, mergeDuplicates, resolveDuplicate, createMediaGroup } from '../api/client'
 import type { DuplicateGroup, MediaItem } from '../types'
 import ContentHideMedia from './ContentHideMedia'
 import MediaCardThumb from './MediaCardThumb'
@@ -122,9 +122,17 @@ export default function DuplicateGroupCard({
       ),
     onSuccess: invalidate,
   })
+  const makeGroup = useMutation({
+    mutationFn: () =>
+      createMediaGroup(group.items.filter((item) => !item.is_discarded).map((item) => item.id)),
+    onSuccess: invalidate,
+  })
 
-  const busy = resolve.isPending || merge.isPending || keep.isPending
+  const busy = resolve.isPending || merge.isPending || keep.isPending || makeGroup.isPending
   const canMerge = kind === 'identical' && group.items.length >= 2
+  const canGroup =
+    kind === 'similar' &&
+    group.items.filter((item) => !item.is_discarded).length >= 2
 
   const mergeInto = (targetId: number) => {
     merge.mutate({
@@ -236,6 +244,19 @@ export default function DuplicateGroupCard({
         >
           {t('Keep all')}
         </button>
+        {canGroup && (
+          <button
+            type="button"
+            className="btn"
+            disabled={busy}
+            title={t(
+              'Keep every file and collect them so they are viewed together (order follows the review card)',
+            )}
+            onClick={() => makeGroup.mutate()}
+          >
+            {makeGroup.isPending ? t('Collecting…') : t('Make collection')}
+          </button>
+        )}
         {pickingKeep ? (
           <>
             <button
@@ -275,6 +296,11 @@ export default function DuplicateGroupCard({
       )}
       {keep.isError && (
         <p className="error">{keep.error instanceof Error ? keep.error.message : t('Keep failed')}</p>
+      )}
+      {makeGroup.isError && (
+        <p className="error">
+          {makeGroup.error instanceof Error ? makeGroup.error.message : t('Could not create collection')}
+        </p>
       )}
       {resolve.isError && (
         <p className="error">
