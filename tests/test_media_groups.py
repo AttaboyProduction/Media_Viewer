@@ -247,6 +247,25 @@ class GroupServiceTests(MediaGroupHarness):
 
 
 class GroupedListTests(MediaGroupHarness):
+    def test_collection_remains_visible_when_its_cover_does_not_match(self):
+        from backend.app.db.models import MediaTag, Tag
+
+        cover, first, second = [self._add(key) for key in ("cover", "first", "second")]
+        media_group_service.create_group(self.db, [cover.id, first.id, second.id])
+        tag = Tag(name="featured")
+        self.db.add(tag)
+        self.db.flush()
+        self.db.add_all([MediaTag(media_id=first.id, tag_id=tag.id), MediaTag(media_id=second.id, tag_id=tag.id)])
+        self.db.flush()
+
+        files = self._list(tags=tag.name, paginate_files=True)
+        self.assertEqual([item.id for item in files.items], [first.id, second.id])
+        self.assertEqual(files.total, 2)
+        covers = self._list(tags=tag.name, collection_covers=True)
+        self.assertEqual([item.id for item in covers.items], [first.id])
+        self.assertEqual(covers.navigation_ids, [first.id, second.id])
+        self.assertEqual(covers.total, 1)
+
     def test_dynamic_space_tracks_tags_groups_and_blocks_manual_assignment(self):
         from fastapi import HTTPException
         from backend.app.api.content_groups import (

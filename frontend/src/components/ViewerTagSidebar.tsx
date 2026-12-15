@@ -23,6 +23,7 @@ function pageRows(
   items: MediaItem[],
   catalog: Map<string, Tag>,
   selected: string[],
+  recentlyDeselected: string | null,
   /** Alias row -> canonical row when Display tag aliases is off; identity otherwise. */
   canonicalByName: Map<string, Tag>,
 ): Row[] {
@@ -42,7 +43,7 @@ function pageRows(
   for (const item of items) {
     for (const tag of item.tags) add(tag.name, tag.color, tag.group)
   }
-  for (const name of selected) {
+  for (const name of recentlyDeselected ? [...selected, recentlyDeselected] : selected) {
     const canonical = canonicalByName.get(name)
     const key = canonical?.name ?? name
     const known = canonical ?? catalog.get(name)
@@ -63,6 +64,7 @@ export default function ViewerTagSidebar({
   underTagSearch,
   items,
   selectedTags,
+  recentlyDeselected,
   onToggle,
   onClear,
   tagMode,
@@ -72,6 +74,7 @@ export default function ViewerTagSidebar({
   underTagSearch?: ReactNode
   items: MediaItem[]
   selectedTags: string[]
+  recentlyDeselected: string | null
   onToggle: (name: string) => void
   onClear: () => void
   tagMode: 'and' | 'or'
@@ -101,11 +104,12 @@ export default function ViewerTagSidebar({
       prefs.content_hide_rules,
       prefs.content_hide_revealed_rule_ids,
     )
-    return pageRows(visible, catalog, selectedTags, canonicalByName)
+    return pageRows(visible, catalog, selectedTags, recentlyDeselected, canonicalByName)
   }, [
     items,
     catalog,
     selectedTags,
+    recentlyDeselected,
     canonicalByName,
     prefs.content_hide_rules,
     prefs.content_hide_revealed_rule_ids,
@@ -163,6 +167,7 @@ export default function ViewerTagSidebar({
                 const ranked = [...group.rows].sort(
                   (a, b) =>
                     Number(selected.has(b.name)) - Number(selected.has(a.name)) ||
+                    Number(b.name === recentlyDeselected) - Number(a.name === recentlyDeselected) ||
                     b.count - a.count ||
                     a.name.localeCompare(b.name),
                 )
@@ -187,7 +192,7 @@ export default function ViewerTagSidebar({
                             >
                               {decodeHtmlEntities(row.name)}
                             </span>
-                            <span className="viewer-tag-count">({row.count})</span>
+                            <span className="viewer-tag-count" title={t('Tag usage across the library')}>({row.count})</span>
                           </button>
                         </li>
                       ))}

@@ -701,6 +701,7 @@ export const RU_TRANSLATIONS: Record<string, string> = {
 
   // Tag pages
   'Tag groups': 'Группы тегов',
+  'Tag usage across the library': 'Использование тега по всей библиотеке',
   'Tag settings': 'Настройки тегов',
   'Group settings': 'Настройки групп',
   'Add tag': 'Добавить тег',

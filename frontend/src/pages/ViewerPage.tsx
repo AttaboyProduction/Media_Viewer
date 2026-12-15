@@ -223,6 +223,7 @@ export default function ViewerPage() {
     </div>
   )
   const [copyMembership, setCopyMembership] = useState(false)
+  const [recentlyDeselectedTag, setRecentlyDeselectedTag] = useState<string | null>(null)
 
   const { openResolveDuplicates } = useResolveDuplicates()
   const { data: appSettings } = useQuery({
@@ -779,6 +780,7 @@ export default function ViewerPage() {
 
   const toggleTagFilter = (name: string) => {
     resetBrowseSession()
+    if (selectedTags.includes(name)) setRecentlyDeselectedTag(name)
     setSelectedTags((prev) =>
       prev.includes(name) ? prev.filter((t) => t !== name) : [...prev, name],
     )
@@ -935,6 +937,7 @@ export default function ViewerPage() {
       ? current.filter((value) => value !== id)
       : [...current, id].sort((a, b) => a - b))
     setSelectedId(null)
+    setRecentlyDeselectedTag(null)
     clearSelection()
     resetBrowseSession()
   }
@@ -1201,6 +1204,7 @@ export default function ViewerPage() {
       {data && sidebarLayout && (
         <div className="viewer-with-sidebar">
           <ViewerTagSidebar
+            recentlyDeselected={recentlyDeselectedTag}
             contentGroupIds={tagContentGroupIds}
             underTagSearch={spaceTagSearch}
             items={data.items}

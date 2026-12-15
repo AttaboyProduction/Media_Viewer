@@ -82,7 +82,7 @@ def _anchor_key(media: MediaItem) -> tuple:
     )
 
 
-def _unit_filter(db: Session, space_scope=None):
+def _unit_filter(visible_media_ids):
     """SQL filter selecting display units: every ungrouped row + one head row per group.
 
     A file in several collections displays in its lowest-id collection only.
@@ -107,11 +107,7 @@ def _unit_filter(db: Session, space_scope=None):
         )
         .where(~has_lower)
     )
-    if space_scope is not None:
-        display_rows = display_rows.where(MediaGroupItem.media_id.in_(
-            space_scope,
-        ))
-    display_rows = display_rows.subquery()
+    display_rows = display_rows.where(MediaGroupItem.media_id.in_(visible_media_ids)).subquery()
     min_orders = (
         select(
             display_rows.c.group_id,
@@ -362,7 +358,7 @@ def list_media(
         return MediaListOut(items=[], selection_ids=ids, total=len(ids), page=page, page_size=page_size, cursor=session_cursor)
     base_query = query
     if add_to_collection is None:
-        query = query.filter(_unit_filter(db, space_scope))
+        query = query.filter(_unit_filter(base_query.with_entities(MediaItem.id)))
 
     start = (page - 1) * page_size
 
