@@ -20,6 +20,7 @@ import { usePreviewPageWindow } from '../hooks/usePreviewPageWindow'
 import { useSuppressPageSwitchDim } from '../hooks/useSuppressPageSwitchDim'
 import { usePersistedPageSize } from '../hooks/usePersistedPageSize'
 import { useMediaMultiSelect } from '../hooks/useMediaMultiSelect'
+import { useIsTypingFocused } from '../hooks/useIsTypingFocused'
 import { excludeTagsForMediaQuery } from '../utils/contentHide'
 import { paginationTotalPages } from '../utils/pagination'
 import { fileIndexOnPage } from '../utils/mediaViewerActions'
@@ -170,10 +171,14 @@ export default function RecentScrapedMediaPanel() {
     [selectedTags, prefs.content_hide_rules, prefs.content_hide_revealed_rule_ids],
   )
 
+  const typingFocused = useIsTypingFocused()
   const { data: status } = useQuery({
     queryKey: ['scrape-status'],
     queryFn: fetchScrapeStatus,
-    refetchInterval: (query) => (query.state.data?.running ? 1000 : 2000),
+    // Typing in the URL field must not be interrupted by periodic re-renders.
+    refetchInterval: typingFocused
+      ? false
+      : (query) => (query.state.data?.running ? 1000 : 2000),
   })
 
   const recentCount = status?.recent_media_ids.length ?? 0

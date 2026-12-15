@@ -22,6 +22,7 @@ import {
 } from '../api/client'
 import { useConfirm } from '../context/ConfirmContext'
 import { useApplyAppDefaults } from '../hooks/useAppDefaults'
+import { useIsTypingFocused } from '../hooks/useIsTypingFocused'
 import { DEFAULT_APP_SETTINGS } from '../types/appSettings'
 import type { ScrapeListName } from '../api/client'
 import type { ScrapeFilter, ScrapeFilterType, ScrapeSourcePanel as ScrapeSourcePanelData } from '../types'
@@ -219,10 +220,12 @@ export default function ScrapePanel({ onFinished }: { onFinished: () => void }) 
     queryFn: fetchScrapeSession,
     staleTime: 30_000,
   })
+  const typingFocused = useIsTypingFocused()
   const { data: status = null } = useQuery({
     queryKey: ['scrape-status'],
     queryFn: fetchScrapeStatus,
-    refetchInterval: 1000,
+    // Typing in the URL field must not be interrupted by periodic re-renders.
+    refetchInterval: typingFocused ? false : 1000,
   })
 
   useEffect(() => {
