@@ -299,13 +299,19 @@ export default function MediaGroupStrip({
   })
 
   if (isLoading || error || !data || data.groups.length === 0) return null
+  const firstGroupId = data.groups[0].id
   const groups = [
     ...data.groups.filter((group) => expandedGroups.has(group.id)),
     ...data.groups.filter((group) => !expandedGroups.has(group.id)),
   ]
 
   return (
-    <details className="media-groups-section">
+    <details
+      className="media-groups-section"
+      onToggle={(event) => {
+        if (event.currentTarget.open) setExpandedGroups(new Set([firstGroupId]))
+      }}
+    >
       <summary>{t('Collections')} ({groups.length})</summary>
       <div className="media-groups-layout">
       {groups.map((group) => (
