@@ -54,6 +54,7 @@ export interface MediaItem {
 }
 
 export interface MediaListResponse {
+  selection_ids?: number[] | null
   navigation_ids?: number[] | null
   items: MediaItem[]
   total: number
@@ -240,6 +241,19 @@ export interface DuplicateReview {
 }
 
 export type DuplicateAction = 'keep_both' | 'discard' | 'discard_new' | 'discard_old'
+
+export interface ContentGroup {
+  id: number
+  name: string
+  use_all_tags: boolean
+  hidden: boolean
+  dynamic_rule: DynamicSpaceRule | null
+}
+
+export interface DynamicSpaceRule {
+  tag_names: string[]
+  tag_group_keys: string[]
+}
 
 export interface MediaGroup {
   name: string | null

@@ -7,6 +7,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from backend.app.api.app_control import router as app_control_router
+from backend.app.api.content_groups import router as content_groups_router
 from backend.app.api.extension import router as extension_router
 from backend.app.api.media import router as media_router
 from backend.app.api.scrape import router as scrape_router
@@ -35,6 +36,7 @@ app.add_middleware(
 )
 
 app.include_router(media_router, prefix="/api")
+app.include_router(content_groups_router, prefix="/api")
 app.include_router(tags_router, prefix="/api")
 app.include_router(tag_groups_router, prefix="/api")
 app.include_router(scrape_router, prefix="/api")

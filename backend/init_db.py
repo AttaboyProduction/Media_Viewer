@@ -354,12 +354,32 @@ def _dissolve_broken_media_groups(db) -> None:
     db.commit()
 
 
+def _migrate_content_group_memberships() -> None:
+    inspector = inspect(engine)
+    group_columns = {column["name"] for column in inspector.get_columns("content_groups")}
+    media_columns = {column["name"] for column in inspector.get_columns("media_items")}
+    with engine.begin() as conn:
+        if "hidden" not in group_columns:
+            conn.execute(text("ALTER TABLE content_groups ADD COLUMN hidden BOOLEAN NOT NULL DEFAULT 0"))
+        if "dynamic_rule" not in group_columns:
+            conn.execute(text("ALTER TABLE content_groups ADD COLUMN dynamic_rule JSON"))
+        if "content_group_id" in media_columns:
+            conn.execute(text("""
+                INSERT OR IGNORE INTO content_group_memberships (media_id, group_id)
+                SELECT media_items.id, content_groups.id
+                FROM media_items JOIN content_groups ON content_groups.id = media_items.content_group_id
+            """))
+            # Consume legacy assignments so a later restart cannot restore removed memberships.
+            conn.execute(text("UPDATE media_items SET content_group_id = NULL WHERE content_group_id IS NOT NULL"))
+
+
 def init_db() -> None:
     Base.metadata.create_all(bind=engine)
     if "name" not in {column["name"] for column in inspect(engine).get_columns("media_groups")}:
         with engine.begin() as conn:
             conn.execute(text("ALTER TABLE media_groups ADD COLUMN name VARCHAR(120)"))
     _ensure_media_item_columns()
+    _migrate_content_group_memberships()
     _ensure_media_items_autoincrement()
     _ensure_tag_group_columns()
     _ensure_tag_columns()

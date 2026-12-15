@@ -21,6 +21,7 @@ export type DevicePrefKey =
   | 'viewer_tag_mode'
   | 'viewer_collections_only'
   | 'viewer_collection_covers'
+  | 'viewer_spaces_hidden'
 
 export type ViewerTagMode = 'and' | 'or'
 
@@ -38,6 +39,7 @@ export type DevicePrefs = {
   viewer_tag_mode: ViewerTagMode
   viewer_collections_only: boolean
   viewer_collection_covers: boolean
+  viewer_spaces_hidden: boolean
 }
 
 const STORAGE_KEY = 'scrap_device_prefs'
@@ -126,7 +128,7 @@ function parseDevicePref<K extends DevicePrefKey>(
       ? (raw as DevicePrefs[K])
       : null
   }
-  if (key === 'viewer_collections_only' || key === 'viewer_collection_covers') {
+  if (key === 'viewer_collections_only' || key === 'viewer_collection_covers' || key === 'viewer_spaces_hidden') {
     return typeof raw === 'boolean' ? (raw as DevicePrefs[K]) : null
   }
   const n = asInt(raw)
@@ -143,6 +145,7 @@ export function defaultDevicePref<K extends DevicePrefKey>(key: K): DevicePrefs[
   if (key === 'viewer_random_seed') return 0 as DevicePrefs[K]
   if (key === 'viewer_filter_tags') return '' as DevicePrefs[K]
   if (key === 'viewer_tag_mode') return 'and' as DevicePrefs[K]
+  if (key === 'viewer_spaces_hidden') return true as DevicePrefs[K]
   if (key === 'viewer_collections_only' || key === 'viewer_collection_covers') {
     return false as DevicePrefs[K]
   }

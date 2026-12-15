@@ -247,6 +247,155 @@ class GroupServiceTests(MediaGroupHarness):
 
 
 class GroupedListTests(MediaGroupHarness):
+    def test_dynamic_space_tracks_tags_groups_and_blocks_manual_assignment(self):
+        from fastapi import HTTPException
+        from backend.app.api.content_groups import (
+            DynamicSpaceRule, GroupAssignment, GroupUpdate, MediaSelection, assign_content_group,
+            create_content_group, selected_group_memberships, update_content_group,
+        )
+        from backend.app.api.tags import list_tags
+        from backend.app.db.models import MediaTag, Tag, TagAlias, TagGroup, TagGroupLink
+
+        one, two, three = [self._add(key) for key in ("one", "two", "three")]
+        shared = Tag(name="meme")
+        alias = Tag(name="meme-alias")
+        photo = Tag(name="portrait")
+        visual = TagGroup(key="visual", label="Visual", default_color="#abcdef")
+        self.db.add_all([shared, alias, photo, visual])
+        self.db.flush()
+        self.db.add_all([
+            TagAlias(alias_tag_id=alias.id, canonical_tag_id=shared.id),
+            TagGroupLink(tag_id=photo.id, group_id=visual.id),
+            MediaTag(media_id=one.id, tag_id=alias.id),
+            MediaTag(media_id=two.id, tag_id=photo.id),
+        ])
+        self.db.flush()
+
+        space = create_content_group(GroupUpdate(name="Automatic"), self.db)
+        assign_content_group(GroupAssignment(ids=[three.id], group_id=space.id), self.db)
+        update_content_group(space.id, GroupUpdate(name=space.name, dynamic_rule=DynamicSpaceRule(
+            tag_names=["meme"], tag_group_keys=["visual"],
+        )), self.db)
+        self.assertEqual(self._list(content_group_id=space.id, select_all_ids=True).selection_ids, [one.id, two.id])
+        self.assertEqual([tag.name for tag in list_tags(content_group_id=space.id, db=self.db)], ["meme", "portrait"])
+        self.assertEqual(selected_group_memberships(MediaSelection(ids=[three.id]), self.db), [])
+        for action in ("move", "copy", "remove"):
+            with self.assertRaises(HTTPException) as ctx:
+                assign_content_group(GroupAssignment(ids=[three.id], group_id=space.id, action=action), self.db)
+            self.assertEqual(ctx.exception.status_code, 409)
+
+        self.db.add(MediaTag(media_id=three.id, tag_id=shared.id))
+        self.db.commit()
+        self.assertEqual(self._list(content_group_id=space.id, select_all_ids=True).selection_ids, [one.id, two.id, three.id])
+        update_content_group(space.id, GroupUpdate(name=space.name, hidden=True), self.db)
+        self.assertIsNotNone(space.dynamic_rule)
+        update_content_group(space.id, GroupUpdate(name=space.name, dynamic_rule=None), self.db)
+        self.assertEqual(self._list(content_group_id=space.id, select_all_ids=True).selection_ids, [three.id])
+
+    def test_selecting_multiple_spaces_unions_media_without_duplicates(self):
+        from backend.app.api.content_groups import GroupAssignment, GroupUpdate, assign_content_group, create_content_group
+
+        a, b, c, outside = [self._add(key) for key in ("a", "b", "c", "outside")]
+        first = create_content_group(GroupUpdate(name="First"), self.db)
+        second = create_content_group(GroupUpdate(name="Second"), self.db)
+        other = create_content_group(GroupUpdate(name="Outside"), self.db)
+        assign_content_group(GroupAssignment(ids=[a.id, b.id], group_id=first.id), self.db)
+        assign_content_group(GroupAssignment(ids=[b.id, c.id], group_id=second.id, action="copy"), self.db)
+        assign_content_group(GroupAssignment(ids=[a.id, outside.id], group_id=other.id, action="copy"), self.db)
+        filters = {"content_group_ids": f"{first.id},{second.id}"}
+        listed = self._list(**filters, page_size=2, paginate_files=True)
+        self.assertEqual(listed.total, 3)
+        self.assertEqual(len(listed.items), 2)
+        ids = self._list(**filters, page_size=1, select_all_ids=True).selection_ids
+        self.assertEqual(ids, [a.id, b.id, c.id])
+        self.assertEqual(self._list().total, 4)
+
+    def test_content_group_scope_uses_first_visible_collection_member(self):
+        from backend.app.api.content_groups import GroupAssignment, GroupUpdate, assign_content_group, create_content_group
+
+        a, b, c = [self._add(key) for key in ("a", "b", "c")]
+        media_group_service.create_group(self.db, [a.id, b.id, c.id])
+        content = create_content_group(GroupUpdate(name="Memes"), self.db)
+        assign_content_group(GroupAssignment(ids=[b.id, c.id], group_id=content.id), self.db)
+
+        result = self._list(content_group_id=content.id, paginate_files=True)
+        self.assertEqual([item.id for item in result.items], [b.id, c.id])
+        covers = self._list(content_group_id=content.id, collection_covers=True)
+        self.assertEqual([item.id for item in covers.items], [b.id])
+        self.assertEqual(covers.navigation_ids, [b.id, c.id])
+
+    def test_content_group_tag_scope_and_deletion_preserve_library(self):
+        from backend.app.api.content_groups import GroupAssignment, GroupUpdate, assign_content_group, create_content_group, delete_content_group
+        from backend.app.api.tags import list_tags
+        from backend.app.db.models import MediaTag, Tag
+
+        a, b = [self._add(key) for key in ("a", "b")]
+        first = Tag(name="meme")
+        second = Tag(name="photo")
+        self.db.add_all([first, second])
+        self.db.flush()
+        self.db.add_all([MediaTag(media_id=a.id, tag_id=first.id), MediaTag(media_id=b.id, tag_id=second.id)])
+        group = create_content_group(GroupUpdate(name="Memes"), self.db)
+        assign_content_group(GroupAssignment(ids=[a.id], group_id=group.id), self.db)
+        self.assertEqual([tag.name for tag in list_tags(content_group_id=group.id, db=self.db)], ["meme"])
+        delete_content_group(group.id, self.db)
+        from backend.app.db.models import ContentGroupMembership
+
+        self.assertIsNone(self.db.get(ContentGroupMembership, (a.id, group.id)))
+        self.assertEqual(self._list().total, 2)
+
+    def test_select_all_crosses_pages_and_space_removal_preserves_files(self):
+        from backend.app.api.content_groups import (
+            GroupAssignment, GroupUpdate, MediaSelection, assign_content_group,
+            create_content_group, selected_group_memberships,
+        )
+
+        a, b, c = [self._add(key) for key in ("a", "b", "c")]
+        first = create_content_group(GroupUpdate(name="First"), self.db)
+        second = create_content_group(GroupUpdate(name="Second"), self.db)
+        third = create_content_group(GroupUpdate(name="Third"), self.db)
+        ids = [a.id, b.id]
+        assign_content_group(GroupAssignment(ids=ids, group_id=first.id), self.db)
+        assign_content_group(GroupAssignment(ids=[a.id], group_id=second.id, action="copy"), self.db)
+        result = assign_content_group(GroupAssignment(
+            ids=ids, group_id=second.id, action="move", source_group_id=first.id,
+        ), self.db)
+        self.assertEqual(result["updated"], 1)
+        self.assertEqual(selected_group_memberships(MediaSelection(ids=ids), self.db), [first.id, second.id])
+        self.assertEqual(self._list(content_group_id=second.id, page_size=1, select_all_ids=True).selection_ids, ids)
+
+        assign_content_group(GroupAssignment(ids=[a.id], group_id=third.id, action="copy"), self.db)
+        assign_content_group(GroupAssignment(ids=[a.id], group_id=second.id, action="remove"), self.db)
+        self.assertEqual(selected_group_memberships(MediaSelection(ids=[a.id]), self.db), [first.id, third.id])
+        assign_content_group(GroupAssignment(ids=[a.id], group_id=first.id, action="remove"), self.db)
+        assign_content_group(GroupAssignment(ids=[a.id], group_id=third.id, action="remove"), self.db)
+        self.assertEqual(self._list(page_size=1, select_all_ids=True).selection_ids, [a.id, b.id, c.id])
+        self.assertFalse(self.db.get(MediaItem, a.id).is_discarded)
+
+    def test_legacy_space_assignment_migrates_once(self):
+        from unittest.mock import patch
+        from sqlalchemy import text
+        from backend import init_db
+        from backend.app.api.content_groups import GroupAssignment, GroupUpdate, assign_content_group, create_content_group
+        from backend.app.db.models import ContentGroupMembership
+
+        media = self._add("legacy")
+        space = create_content_group(GroupUpdate(name="Legacy"), self.db)
+        media_id, space_id = media.id, space.id
+        self.db.commit()
+        with self.engine.begin() as conn:
+            conn.execute(text("ALTER TABLE media_items ADD COLUMN content_group_id INTEGER"))
+            conn.execute(text("UPDATE media_items SET content_group_id = :group_id WHERE id = :id"), {
+                "group_id": space_id, "id": media_id,
+            })
+        with patch.object(init_db, "engine", self.engine):
+            init_db._migrate_content_group_memberships()
+            self.assertIsNotNone(self.db.get(ContentGroupMembership, (media_id, space_id)))
+            assign_content_group(GroupAssignment(ids=[media_id], group_id=space_id, action="remove"), self.db)
+            init_db._migrate_content_group_memberships()
+            self.assertIsNone(self.db.get(ContentGroupMembership, (media_id, space_id)))
+            self.assertIsNotNone(self.db.get(MediaItem, media_id))
+
     def test_viewer_page_size_counts_cards_in_each_collection_mode(self):
         first, second, third, standalone = [
             self._add(str(i), minutes=i) for i in range(4)

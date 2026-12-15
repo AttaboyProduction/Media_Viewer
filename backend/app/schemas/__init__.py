@@ -81,6 +81,7 @@ class MediaSummary(BaseModel):
 
 
 class MediaListOut(BaseModel):
+    selection_ids: list[int] | None = None
     navigation_ids: list[int] | None = None
     items: list[MediaSummary]
     total: int

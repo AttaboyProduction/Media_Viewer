@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 
 import { createMediaGroup, fetchTags } from '../../api/client'
@@ -7,6 +7,7 @@ import { t, tf } from '../../i18n'
 import { SearchableTagMultiSelect } from '../TagChipSelect'
 
 interface Props {
+  extraActions?: ReactNode
   selectedCount: number
   busy: boolean
   onDiscard?: () => void
@@ -29,6 +30,7 @@ interface Props {
 
 /** Selection actions under a media grid. Discard and delete render only when those handlers are set. */
 export default function MediaBulkBar({
+  extraActions,
   selectedCount,
   busy,
   onDiscard,
@@ -75,13 +77,15 @@ export default function MediaBulkBar({
   const queryClient = useQueryClient()
   const [groupBusy, setGroupBusy] = useState(false)
   const [groupError, setGroupError] = useState<string | null>(null)
-  const showGroup = (selectedIds?.length ?? 0) >= 2
+  const showGroup = (selectedIds?.length ?? 0) >= 2 && (selectedIds?.length ?? 0) <= 100
 
   const handleCreateGroup = async () => {
     if (!selectedIds?.length || !items?.length || groupBusy) return
     const idsInPageOrder = items
       .map((item) => item.id)
       .filter((id) => selectedIds.includes(id))
+    const onPage = new Set(idsInPageOrder)
+    idsInPageOrder.push(...selectedIds.filter((id) => !onPage.has(id)))
     setGroupBusy(true)
     setGroupError(null)
     try {
@@ -186,6 +190,7 @@ export default function MediaBulkBar({
             {deletePending ? t('Working…') : t('Permanent delete')}
           </button>
         )}
+        {extraActions}
       </div>
       {onAddTags && tagPickerOpen && (
         <div className="media-bulk-tag-picker">

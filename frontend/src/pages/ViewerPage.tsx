@@ -1,11 +1,17 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useSearchParams } from 'react-router-dom'
 import {
+  assignContentGroup,
+  fetchContentGroups,
+  fetchSelectedContentGroups,
+  saveContentGroup,
   fetchAppSettings,
   fetchDuplicates,
   fetchMedia,
   patchAppSettings,
 } from '../api/client'
+import ContentGroupTabs from '../components/ContentGroupTabs'
+import ScrapeSelect from '../components/ScrapeSelect'
 import { useResolveDuplicates } from '../context/ResolveDuplicatesContext'
 import { useApplyAppDefaults } from '../hooks/useAppDefaults'
 import { useMediaBulkActions } from '../hooks/useMediaBulkActions'
@@ -27,11 +33,12 @@ import {
   type GridThumbnailSize,
   type ViewerSort,
 } from '../types/appSettings'
-import type { MediaItem } from '../types'
+import type { ContentGroup, MediaItem } from '../types'
 import { excludeGroupsForMediaQuery, excludeTagsForMediaQuery } from '../utils/contentHide'
 import { joinCommaSeparatedTags, parseCommaSeparatedTags } from '../utils/tagList'
 import { paginationTotalPages } from '../utils/pagination'
 import { columnCountForViewerGrid } from '../utils/viewerGrid'
+import { readDevicePref } from '../utils/devicePrefs'
 import { previewSizeForTile, type PreviewSize } from '../utils/mediaPreview'
 import {
   detailCanNavigateAdjacent,
@@ -178,6 +185,45 @@ function MediaCard({
 export default function ViewerPage() {
   const queryClient = useQueryClient()
   const [searchParams, setSearchParams] = useSearchParams()
+  const [spacesHidden] = useState(() => readDevicePref('viewer_spaces_hidden', true))
+  const [contentGroupIds, setContentGroupIds] = useState<number[]>(() => {
+    if (spacesHidden) return []
+    const ids = (searchParams.get('group') ?? '').split(',').map(Number)
+    return [...new Set(ids.filter((id) => Number.isSafeInteger(id) && id > 0))].sort((a, b) => a - b)
+  })
+  const contentGroupKey = contentGroupIds.join(',')
+  const contentGroups = useQuery({ queryKey: ['content-groups'], queryFn: fetchContentGroups })
+  const groupOptions = contentGroups.data ?? []
+  const activeSpaces = groupOptions.filter((group) => contentGroupIds.includes(group.id))
+  const searchLibrary = activeSpaces.some((space) => space.use_all_tags)
+  const tagContentGroupIds = searchLibrary ? undefined : contentGroupKey || undefined
+  const spaceTagSearchMutation = useMutation({
+    mutationFn: ({ space, useAllTags }: { space: ContentGroup; useAllTags: boolean }) =>
+      saveContentGroup(space.name, space.id, useAllTags, space.hidden),
+    onSuccess: (saved) => {
+      if (contentGroupIds.includes(saved.id) && selectedTags.length > 0) resetBrowseSession()
+      queryClient.setQueryData<ContentGroup[]>(['content-groups'], (current) =>
+        current?.map((space) => space.id === saved.id ? saved : space),
+      )
+    },
+  })
+  const spaceTagSearch = activeSpaces.length > 0 && (
+    <div>
+      {activeSpaces.map((space) => (
+        <label key={space.id} className="settings-checkbox viewer-space-tag-search">
+          <input type="checkbox" checked={space.use_all_tags}
+            disabled={spaceTagSearchMutation.isPending}
+            onChange={(event) => spaceTagSearchMutation.mutate({
+              space, useAllTags: event.target.checked,
+            })} />
+          {t('Search all library tags')}
+          {activeSpaces.length > 1 && ` · ${space.name}`}
+        </label>
+      ))}
+    </div>
+  )
+  const [copyMembership, setCopyMembership] = useState(false)
+
   const { openResolveDuplicates } = useResolveDuplicates()
   const { data: appSettings } = useQuery({
     queryKey: ['app-settings'],
@@ -203,6 +249,8 @@ export default function ViewerPage() {
     () => parseCommaSeparatedTags(filterTagsRaw),
     [filterTagsRaw],
   )
+  // Browsing stays in the Space. Explicit tag filters may search the full library.
+  const mediaContentGroupIds = searchLibrary && selectedTags.length > 0 ? '' : contentGroupKey
   const setSelectedTags = useCallback(
     (next: string[] | ((prev: string[]) => string[])) => {
       const prev = parseCommaSeparatedTags(filterTagsRaw)
@@ -417,6 +465,7 @@ export default function ViewerPage() {
       sort === 'random' ? randomSeed : null,
       collectionsOnly,
       collectionCovers,
+      mediaContentGroupIds,
     ],
     queryFn: () =>
       fetchMedia({
@@ -434,6 +483,7 @@ export default function ViewerPage() {
         seed: sort === 'random' ? randomSeed : undefined,
         collections_only: collectionsOnly,
         collection_covers: collectionCovers,
+        content_group_ids: mediaContentGroupIds || undefined,
         paginate_files: true,
       }),
     enabled: mediaQueryEnabled,
@@ -447,6 +497,7 @@ export default function ViewerPage() {
         prev[2] === pageSize &&
         prev[15] === collectionsOnly &&
         prev[16] === collectionCovers &&
+        prev[17] === mediaContentGroupIds &&
         prev[7] === includeDiscarded &&
         prev[8] === hideExcluded &&
         JSON.stringify(prev[9]) === JSON.stringify(hiddenTagNames) &&
@@ -517,6 +568,7 @@ export default function ViewerPage() {
           sort === 'random' ? randomSeed : null,
           collectionsOnly,
           collectionCovers,
+          mediaContentGroupIds,
         ],
         queryFn: () =>
           fetchMedia({
@@ -534,6 +586,7 @@ export default function ViewerPage() {
             seed: sort === 'random' ? randomSeed : undefined,
             collections_only: collectionsOnly,
             collection_covers: collectionCovers,
+            content_group_ids: mediaContentGroupIds || undefined,
             paginate_files: true,
           }),
       })
@@ -552,6 +605,7 @@ export default function ViewerPage() {
       mediaExcludeTags,
       collectionsOnly,
       collectionCovers,
+      mediaContentGroupIds,
       sort,
       listCursor,
       randomSeed,
@@ -657,6 +711,7 @@ export default function ViewerPage() {
     hideExcluded,
     collectionsOnly,
     collectionCovers,
+    mediaContentGroupIds,
     sort,
     clearSelection,
   ])
@@ -670,6 +725,8 @@ export default function ViewerPage() {
   // Keep ?page=&cursor= in sync for share/reload (rule34-style).
   useEffect(() => {
     const next = new URLSearchParams(searchParams)
+    if (contentGroupKey) next.set('group', contentGroupKey)
+    else next.delete('group')
     if (page > 1) next.set('page', String(page))
     else next.delete('page')
     if (page > 1 && listCursor != null && sort !== 'random') {
@@ -679,7 +736,7 @@ export default function ViewerPage() {
     }
     if (next.toString() === searchParams.toString()) return
     setSearchParams(next, { replace: true })
-  }, [page, listCursor, sort, searchParams, setSearchParams])
+  }, [page, listCursor, sort, contentGroupKey, searchParams, setSearchParams])
 
   // Reflect the open media viewer in the address bar as ?post=<db id>.
   useEffect(() => {
@@ -766,6 +823,9 @@ export default function ViewerPage() {
         sort,
         listCursor,
         randomSeed,
+        mediaContentGroupIds,
+        collectionsOnly,
+        collectionCovers,
         previewSize,
       }),
     [
@@ -781,6 +841,7 @@ export default function ViewerPage() {
       mediaExcludeTags,
       collectionsOnly,
       collectionCovers,
+      mediaContentGroupIds,
       sort,
       listCursor,
       randomSeed,
@@ -810,6 +871,7 @@ export default function ViewerPage() {
           sort === 'random' ? randomSeed : null,
           collectionsOnly,
           collectionCovers,
+          mediaContentGroupIds,
         ],
         queryFn: () =>
           fetchMedia({
@@ -827,6 +889,7 @@ export default function ViewerPage() {
             seed: sort === 'random' ? randomSeed : undefined,
             collections_only: collectionsOnly,
             collection_covers: collectionCovers,
+            content_group_ids: mediaContentGroupIds || undefined,
             paginate_files: true,
           }),
       })
@@ -845,6 +908,7 @@ export default function ViewerPage() {
       mediaExcludeTags,
       collectionsOnly,
       collectionCovers,
+      mediaContentGroupIds,
       sort,
       listCursor,
       randomSeed,
@@ -865,8 +929,107 @@ export default function ViewerPage() {
     fetchPage: fetchPreviewPage,
   })
 
+  const selectContentGroup = (id: number | null) => {
+    if (id === null && contentGroupIds.length === 0) return
+    setContentGroupIds((current) => id === null ? [] : current.includes(id)
+      ? current.filter((value) => value !== id)
+      : [...current, id].sort((a, b) => a - b))
+    setSelectedId(null)
+    clearSelection()
+    resetBrowseSession()
+  }
+
+  const selectionScope = JSON.stringify([
+    contentGroupKey, mediaContentGroupIds, selectedTags, tagMode, mediaType, ratingFilter, includeDiscarded,
+    mediaExcludeTags, mediaExcludeGroups, collectionsOnly, requestCursor,
+  ])
+  const selectionScopeRef = useRef(selectionScope)
+  selectionScopeRef.current = selectionScope
+  const selectModeRef = useRef(selectMode)
+  selectModeRef.current = selectMode
+  const selectAll = useMutation({
+    mutationFn: async (_scope: string) => {
+      const result = await fetchMedia({
+        content_group_ids: mediaContentGroupIds || undefined,
+        select_all_ids: true,
+        tags: selectedTags,
+        tag_mode: tagMode,
+        media_type: mediaType || undefined,
+        ...ratingFilterApi(ratingFilter),
+        include_discarded: includeDiscarded!,
+        exclude_tags: mediaExcludeTags,
+        exclude_tag_groups: mediaExcludeGroups,
+        collections_only: collectionsOnly,
+        cursor: requestCursor,
+      })
+      return result.selection_ids ?? []
+    },
+    onSuccess: (ids, scope) => {
+      if (selectionScopeRef.current === scope && selectModeRef.current) setSelectedIds(ids)
+    },
+  })
+  const selectAllButton = selectMode && (
+    <button type="button" className="btn btn-small" disabled={bulkBusy || selectAll.isPending}
+      onClick={() => selectAll.mutate(selectionScope)}>
+      {selectAll.isPending ? t('Working…') : t('Select all files')}
+    </button>
+  )
+  const membershipQuery = useQuery({
+    queryKey: ['content-group-memberships', selectedIds],
+    queryFn: ({ signal }) => fetchSelectedContentGroups(selectedIds, signal),
+    enabled: selectMode && selectedIds.length > 0 && groupOptions.length > 0,
+  })
+  const changeMembership = useMutation({
+    mutationFn: ({ id, action }: { id: number; action: 'move' | 'copy' | 'remove' }) =>
+      assignContentGroup(selectedIds, id, action, contentGroupIds),
+    onSuccess: (_result, { id, action }) => {
+      if (action === 'move' || (action === 'remove' && contentGroupIds.includes(id))) clearSelection()
+    },
+    onSettled: async () => {
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ['media'] }),
+        queryClient.invalidateQueries({ queryKey: ['tags'] }),
+        queryClient.invalidateQueries({ queryKey: ['content-group-memberships'] }),
+      ])
+    },
+  })
+  const spaceActionDisabled = bulkBusy || selectAll.isPending || changeMembership.isPending || !selectedIds.length
+  const contentGroupAction = groupOptions.length > 0 && (
+    <div className="viewer-space-actions">
+      <ScrapeSelect
+        label={t(copyMembership ? 'Copy to' : 'Move to')}
+        value=""
+        options={groupOptions.filter((group) => !group.dynamic_rule && (contentGroupIds.length !== 1 || !contentGroupIds.includes(group.id))).map((group) => ({
+          id: String(group.id), label: group.name,
+        }))}
+        disabled={spaceActionDisabled}
+        onChange={(id) => changeMembership.mutate({ id: Number(id), action: copyMembership ? 'copy' : 'move' })}
+      />
+      <label className="viewer-space-copy">
+        <input type="checkbox" checked={copyMembership} disabled={spaceActionDisabled}
+          onChange={(event) => setCopyMembership(event.target.checked)} />
+        {t('Keep in other Spaces')}
+      </label>
+      <ScrapeSelect
+        label={t('Remove from')}
+        value=""
+        options={groupOptions.filter((group) => membershipQuery.data?.includes(group.id)).map((group) => ({
+          id: String(group.id), label: group.name,
+        }))}
+        disabled={spaceActionDisabled || membershipQuery.isFetching}
+        emptyLabel={t('No matching Spaces')}
+        onChange={(id) => changeMembership.mutate({ id: Number(id), action: 'remove' })}
+      />
+    </div>
+  )
+
   return (
     <div className="page viewer-page-fill">
+      <ContentGroupTabs groups={groupOptions} activeIds={contentGroupIds}
+        spacesHidden={spacesHidden} onSelect={selectContentGroup} />
+      {(changeMembership.isError || membershipQuery.isError || selectAll.isError || contentGroups.isError || spaceTagSearchMutation.isError) && (
+        <div className="error" role="alert">{t('Could not update Spaces or selection')}</div>
+      )}
       <div className="filters">
         <select
           value={mediaType}
@@ -1016,7 +1179,8 @@ export default function ViewerPage() {
             {selectMode ? t('Clear selection') : t('Select')}
           </button>
         )}
-        {sidebarLayout && selectMode && (
+        {sidebarLayout && selectAllButton}
+      {sidebarLayout && selectMode && (
           <span className="viewer-selected-count">{tf('{count} selected', { count: selectedIds.length })}</span>
         )}
       </div>
@@ -1027,11 +1191,18 @@ export default function ViewerPage() {
         data &&
         data.items.length === 0 &&
         !isFetching &&
-        selectedTags.length === 0 && <div className="empty">{t('No media yet.')}</div>}
+        selectedTags.length === 0 && <div className="empty">
+          {t('No media yet.')}
+          {activeSpaces.length === 1 && <p>{t(activeSpaces[0].dynamic_rule
+            ? 'No files match this Space’s rules yet.'
+            : 'Select files in All media and use Move to or Copy to to add them to this Space.')}</p>}
+        </div>}
 
       {data && sidebarLayout && (
         <div className="viewer-with-sidebar">
           <ViewerTagSidebar
+            contentGroupIds={tagContentGroupIds}
+            underTagSearch={spaceTagSearch}
             items={data.items}
             selectedTags={selectedTags}
             onToggle={toggleTagFilter}
@@ -1048,6 +1219,7 @@ export default function ViewerPage() {
           <div className="viewer-sidebar-main">
             {selectMode && (
               <MediaBulkBar
+                extraActions={contentGroupAction}
                 selectedCount={selectedIds.length}
                 busy={bulkBusy}
                 deletePending={deletePending}
@@ -1118,6 +1290,8 @@ export default function ViewerPage() {
               : undefined
           }
           tagFilter={{
+            contentGroupIds: tagContentGroupIds,
+            underTagSearch: spaceTagSearch,
             selectedTags,
             onToggle: toggleTagFilter,
             expanded: tagsFilterExpanded,
@@ -1141,6 +1315,7 @@ export default function ViewerPage() {
                 >
                   {selectMode ? t('Clear selection') : t('Select')}
                 </button>
+                {selectAllButton}
                 {selectMode && (
                   <span className="viewer-selected-count">{tf('{count} selected', { count: selectedIds.length })}</span>
                 )}
@@ -1150,6 +1325,7 @@ export default function ViewerPage() {
           beforeGrid={
             selectMode ? (
               <MediaBulkBar
+                extraActions={contentGroupAction}
                 selectedCount={selectedIds.length}
                 busy={bulkBusy}
                 deletePending={deletePending}

@@ -1,5 +1,6 @@
 import type {
   AdaptersStatus,
+  ContentGroup,
   DuplicateAction,
   DuplicateGroup,
   DuplicateReview,
@@ -34,6 +35,9 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 export type TagMatchMode = 'and' | 'or'
 
 export interface MediaFilters {
+  content_group_id?: number
+  content_group_ids?: string
+  select_all_ids?: boolean
   page?: number
   page_size?: number
   tags?: string[]
@@ -58,6 +62,9 @@ export interface MediaFilters {
 
 export function fetchMedia(filters: MediaFilters = {}) {
   const params = new URLSearchParams()
+  if (filters.content_group_id != null) params.set('content_group_id', String(filters.content_group_id))
+  if (filters.content_group_ids) params.set('content_group_ids', filters.content_group_ids)
+  if (filters.select_all_ids) params.set('select_all_ids', 'true')
   if (filters.page) params.set('page', String(filters.page))
   if (filters.page_size) params.set('page_size', String(filters.page_size))
   if (filters.tags?.length) {
@@ -162,8 +169,43 @@ export function bulkAddMediaTags(ids: number[], add: string[]) {
   )
 }
 
-export function fetchTags(raw = false) {
-  return request<Tag[]>(`/tags${raw ? '?raw=true' : ''}`)
+export function fetchTags(raw = false, contentGroupIds?: string) {
+  const params = new URLSearchParams()
+  if (raw) params.set('raw', 'true')
+  if (contentGroupIds) params.set('content_group_ids', contentGroupIds)
+  return request<Tag[]>(`/tags?${params}`)
+}
+
+export function fetchContentGroups() {
+  return request<ContentGroup[]>('/content-groups')
+}
+
+export function saveContentGroup(
+  name: string, id?: number, useAllTags = false, hidden = false, dynamicRule?: ContentGroup['dynamic_rule'],
+) {
+  return request<ContentGroup>(id === undefined ? '/content-groups' : `/content-groups/${id}`, {
+    method: id === undefined ? 'POST' : 'PUT',
+    body: JSON.stringify({ name, use_all_tags: useAllTags, hidden, dynamic_rule: dynamicRule }),
+  })
+}
+
+export function deleteContentGroup(id: number) {
+  return request<void>(`/content-groups/${id}`, { method: 'DELETE' })
+}
+
+export function assignContentGroup(ids: number[], groupId: number, action: 'move' | 'copy' | 'remove', sourceIds: number[]) {
+  return request<{ updated: number }>('/content-groups/assignment', {
+    method: 'PUT',
+    body: JSON.stringify({ ids, group_id: groupId, action, source_group_ids: sourceIds }),
+  })
+}
+
+export function fetchSelectedContentGroups(ids: number[], signal?: AbortSignal) {
+  return request<number[]>('/content-groups/memberships', {
+    method: 'POST',
+    body: JSON.stringify({ ids }),
+    signal,
+  })
 }
 
 export function recalculateTagUsage() {

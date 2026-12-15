@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { t, tf, translateGroupLabel } from '../i18n'
 import type { MediaItem, Tag, TagGroup } from '../types'
 import { DEFAULT_APP_SETTINGS } from '../types/appSettings'
@@ -59,6 +59,8 @@ function pageRows(
 }
 
 export default function ViewerTagSidebar({
+  contentGroupIds,
+  underTagSearch,
   items,
   selectedTags,
   onToggle,
@@ -66,6 +68,8 @@ export default function ViewerTagSidebar({
   tagMode,
   onTagModeChange,
 }: {
+  contentGroupIds?: string
+  underTagSearch?: ReactNode
   items: MediaItem[]
   selectedTags: string[]
   onToggle: (name: string) => void
@@ -74,7 +78,7 @@ export default function ViewerTagSidebar({
   onTagModeChange: (mode: 'and' | 'or') => void
 }) {
   const [openGroups, setOpenGroups] = useState<Set<string>>(() => new Set())
-  const { tags, raw } = useAppTags(30_000)
+  const { tags, raw } = useAppTags(30_000, contentGroupIds)
   const { data: appSettings } = useQuery({
     queryKey: ['app-settings'],
     queryFn: fetchAppSettings,
@@ -112,6 +116,7 @@ export default function ViewerTagSidebar({
   return (
     <aside className="viewer-tag-sidebar">
       <TagListSearch
+        underTagSearch={underTagSearch}
         compact
         items={rows}
         searchCatalog={tags.map((tag) => ({

@@ -6,6 +6,7 @@ from sqlalchemy import (
     Float,
     ForeignKey,
     Integer,
+    JSON,
     String,
     UniqueConstraint,
     func,
@@ -100,6 +101,18 @@ class TagAlias(Base):
     )
 
 
+class ContentGroup(Base):
+    __tablename__ = "content_groups"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=True)
+    name: Mapped[str] = mapped_column(String(100), nullable=False, unique=True)
+    use_all_tags: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
+    hidden: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False, server_default="0")
+    dynamic_rule: Mapped[dict | None] = mapped_column(JSON(none_as_null=True), nullable=True)
+
+    __table_args__ = {"sqlite_autoincrement": True}
+
+
 class MediaItem(Base):
     __tablename__ = "media_items"
     # SQLite without AUTOINCREMENT reuses the highest deleted id; keep media ids unique forever.
@@ -127,6 +140,7 @@ class MediaItem(Base):
     )
 
     tag_links: Mapped[list["MediaTag"]] = relationship(back_populates="media")
+    content_memberships: Mapped[list["ContentGroupMembership"]] = relationship(cascade="all, delete-orphan")
     ratings: Mapped[list["Rating"]] = relationship(back_populates="media")
     source_url_rows: Mapped[list["MediaSourceUrl"]] = relationship(
         back_populates="media",
@@ -194,6 +208,15 @@ class MediaSourceUrl(Base):
     url: Mapped[str] = mapped_column(String(512), nullable=False)
 
     media: Mapped["MediaItem"] = relationship(back_populates="source_url_rows")
+
+
+class ContentGroupMembership(Base):
+    __tablename__ = "content_group_memberships"
+
+    media_id: Mapped[int] = mapped_column(ForeignKey("media_items.id", ondelete="CASCADE"), primary_key=True)
+    group_id: Mapped[int] = mapped_column(
+        ForeignKey("content_groups.id", ondelete="CASCADE"), primary_key=True, index=True,
+    )
 
 
 class MediaTag(Base):

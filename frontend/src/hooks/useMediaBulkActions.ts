@@ -88,8 +88,11 @@ export function useMediaBulkActions({
   }
 
   const bulkMutation = useMutation({
-    mutationFn: ({ ids, action }: { ids: number[]; action: 'discard' | 'delete' }) =>
-      bulkMediaAction(ids, action),
+    mutationFn: async ({ ids, action }: { ids: number[]; action: 'discard' | 'delete' }) => {
+      for (let offset = 0; offset < ids.length; offset += 500) {
+        await bulkMediaAction(ids.slice(offset, offset + 500), action)
+      }
+    },
     onSuccess: (_result, { ids, action }) => {
       clearSelectedIds()
       onFinished?.(action, ids)
@@ -98,8 +101,12 @@ export function useMediaBulkActions({
   })
 
   const markMutation = useMutation({
-    mutationFn: ({ ids, kind }: { ids: number[]; kind: 'identical' | 'similar' }) =>
-      markRelatedMany(ids, kind),
+    mutationFn: async ({ ids, kind }: { ids: number[]; kind: 'identical' | 'similar' }) => {
+      const [primary, ...otherIds] = [...ids].sort((a, b) => a - b)
+      for (let offset = 0; offset < otherIds.length; offset += 499) {
+        await markRelatedMany([primary, ...otherIds.slice(offset, offset + 499)], kind)
+      }
+    },
     onSuccess: (_result, { ids }) => {
       clearSelectedIds()
       onFinished?.('mark', ids)
@@ -108,7 +115,11 @@ export function useMediaBulkActions({
   })
 
   const addTagsMutation = useMutation({
-    mutationFn: ({ ids, add }: { ids: number[]; add: string[] }) => bulkAddMediaTags(ids, add),
+    mutationFn: async ({ ids, add }: { ids: number[]; add: string[] }) => {
+      for (let offset = 0; offset < ids.length; offset += 500) {
+        await bulkAddMediaTags(ids.slice(offset, offset + 500), add)
+      }
+    },
     onSuccess: (_result, { ids }) => {
       onFinished?.('add_tags', ids)
     },

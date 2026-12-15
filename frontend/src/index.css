@@ -3765,6 +3765,74 @@ tr.selected {
   padding-bottom: 0.75rem;
 }
 
+.viewer-space-tag-search {
+  margin: 0.3rem 0;
+  font-size: 0.85rem;
+}
+
+.spaces-settings-entry > summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.spaces-settings-entry[open] > summary {
+  margin-bottom: 0.5rem;
+}
+
+.space-rules-editor {
+  margin-top: 0.65rem;
+}
+
+.space-rules-editor fieldset {
+  display: grid;
+  min-width: 0;
+  gap: 0.4rem;
+  border: 0;
+  padding: 0;
+  margin: 0;
+}
+
+.space-rules-editor h4 {
+  margin: 0.3rem 0 0;
+}
+
+.viewer-space-actions {
+  display: flex;
+  align-items: flex-end;
+  flex-wrap: wrap;
+  gap: 0.4rem;
+}
+
+.viewer-space-actions .scrape-source-field {
+  flex: 0 1 11rem;
+  width: 11rem;
+  min-width: 9rem;
+}
+
+.viewer-space-copy {
+  align-self: flex-end;
+  padding-bottom: 0.3rem;
+}
+
+.viewer-content-groups {
+  flex-shrink: 0;
+  display: grid;
+  gap: 0.4rem;
+  margin-bottom: 0.6rem;
+}
+
+.viewer-content-group-tabs,
+.viewer-content-group-tools {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 0.35rem;
+}
+
+.viewer-content-group-tabs .btn {
+  padding: 0.45rem 0.8rem;
+}
+
 .viewer-page-fill .filters {
   flex: 0 0 auto;
 }

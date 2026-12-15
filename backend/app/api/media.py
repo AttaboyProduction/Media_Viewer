@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from backend.app.db.models import MediaGroup, MediaGroupItem, MediaItem, Rating
 from backend.app.api.guards import require_scrape_page
+from backend.app.api.content_groups import parse_space_ids
 from backend.app.db.session import get_db
 from backend.app.schemas import (
     DiscardUpdate,
@@ -36,6 +37,7 @@ from backend.app.schemas import (
     RatingUpdate,
 )
 from backend.app.services import media_group_service
+from backend.app.services.content_group_service import space_media_ids
 from backend.app.services.duplicate_service import (
     group_for_media,
     keep_group_members,
@@ -80,7 +82,7 @@ def _anchor_key(media: MediaItem) -> tuple:
     )
 
 
-def _unit_filter(db: Session):
+def _unit_filter(db: Session, space_scope=None):
     """SQL filter selecting display units: every ungrouped row + one head row per group.
 
     A file in several collections displays in its lowest-id collection only.
@@ -104,8 +106,12 @@ def _unit_filter(db: Session):
             MediaGroupItem.sort_order,
         )
         .where(~has_lower)
-        .subquery()
     )
+    if space_scope is not None:
+        display_rows = display_rows.where(MediaGroupItem.media_id.in_(
+            space_scope,
+        ))
+    display_rows = display_rows.subquery()
     min_orders = (
         select(
             display_rows.c.group_id,
@@ -278,6 +284,9 @@ def list_media(
     unrated_only: bool = False,
     include_discarded: bool = False,
     exclude_id: int | None = None,
+    content_group_id: int | None = None,
+    content_group_ids: str | None = None,
+    select_all_ids: bool = False,
     collections_only: bool = False,
     collection_covers: bool = False,
     paginate_files: bool = False,
@@ -295,6 +304,10 @@ def list_media(
     db: Session = Depends(get_db),
 ) -> MediaListOut:
     query = db.query(MediaItem)
+    space_ids = parse_space_ids(content_group_id, content_group_ids)
+    space_scope = space_media_ids(db, space_ids) if space_ids else None
+    if space_scope is not None:
+        query = query.filter(MediaItem.id.in_(space_scope))
 
     if not include_discarded:
         query = query.filter(MediaItem.is_discarded.is_(False))
@@ -344,9 +357,12 @@ def list_media(
         ))
     if collections_only:
         query = query.filter(exists().where(MediaGroupItem.media_id == MediaItem.id))
+    if select_all_ids:
+        ids = [row[0] for row in query.with_entities(MediaItem.id).order_by(MediaItem.id).all()]
+        return MediaListOut(items=[], selection_ids=ids, total=len(ids), page=page, page_size=page_size, cursor=session_cursor)
     base_query = query
     if add_to_collection is None:
-        query = query.filter(_unit_filter(db))
+        query = query.filter(_unit_filter(db, space_scope))
 
     start = (page - 1) * page_size
 

@@ -15,6 +15,7 @@ interface Props<T extends SearchableTag> {
   children: (filteredItems: T[], filtersActive: boolean, textActive: boolean) => ReactNode
   placeholder?: string
   toolbarActions?: ReactNode
+  underTagSearch?: ReactNode
   disabled?: boolean
   /** Shown only when the parent passes it (callers pass it while any tags are selected). */
   onClearSelected?: () => void
@@ -48,6 +49,7 @@ export default function TagListSearch<T extends SearchableTag>({
   children,
   placeholder = 'Search tags...',
   toolbarActions,
+  underTagSearch,
   disabled = false,
   onClearSelected,
   separateGroupSearch = false,
@@ -260,6 +262,8 @@ export default function TagListSearch<T extends SearchableTag>({
         )}
       </div>
 
+      {(pinnedSearch || !searchOpen || disabled) && underTagSearch}
+
       {showGroupSearch && groupSearchOpen && suggestOverlay && (
         <FloatingPopover
           open
@@ -320,6 +324,7 @@ export default function TagListSearch<T extends SearchableTag>({
               filterProps.onSearchChange('')
             }}
           />
+          {underTagSearch}
           {textActive && onSuggestPick && (
             <TagSearchSuggest
               query={search}

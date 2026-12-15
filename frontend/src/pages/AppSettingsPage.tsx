@@ -12,6 +12,7 @@ import {
 import type { SiteApiAuth } from '../types'
 
 import ContentHideRulesEditor from '../components/ContentHideRulesEditor'
+import SpacesSettingsPanel from '../components/SpacesSettingsPanel'
 import ExcludeTagsPicker from '../components/ExcludeTagsPicker'
 import HiddenTagsPicker from '../components/HiddenTagsPicker'
 import { ScrapeBrowserList } from '../components/ScrapeBrowsers'
@@ -516,6 +517,8 @@ export default function AppSettingsPage() {
           </div>
         )}
       </div>
+
+      <SpacesSettingsPanel />
 
       <div className="panel panel-collapsible">
         <button

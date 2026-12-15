@@ -68,12 +68,14 @@ function withSelected(matches: MediaTag[], selected: MediaTag[]): MediaTag[] {
 }
 
 interface Props {
+  contentGroupIds?: string
   items: MediaItem[]
   selectedTags: string[]
   onToggle: (name: string) => void
   expanded?: boolean
   onExpandedChange?: (expanded: boolean) => void
   toolbarActions?: ReactNode
+  underTagSearch?: ReactNode
   onClearSelected?: () => void
   tagMode: 'and' | 'or'
   onTagModeChange: (mode: 'and' | 'or') => void
@@ -82,12 +84,14 @@ interface Props {
 }
 
 export default function TagFilterPanel({
+  contentGroupIds,
   items,
   selectedTags,
   onToggle,
   expanded,
   onExpandedChange,
   toolbarActions,
+  underTagSearch,
   onClearSelected,
   tagMode,
   onTagModeChange,
@@ -98,7 +102,7 @@ export default function TagFilterPanel({
     queryFn: fetchAppSettings,
     staleTime: 60_000,
   })
-  const { tags: libraryTags, ready: catalogReady } = useAppTags(60_000)
+  const { tags: libraryTags, ready: catalogReady } = useAppTags(60_000, contentGroupIds)
   const prefs = appSettings ?? DEFAULT_APP_SETTINGS
   const sortMode = prefs.tags_sort_mode
   const displayMode = prefs.tags_select_display_mode
@@ -146,7 +150,7 @@ export default function TagFilterPanel({
   )
 
   const hasTags = tags.length > 0 || catalog.length > 0
-  if (!hasTags && !toolbarActions) return null
+  if (!hasTags && !toolbarActions && !underTagSearch) return null
   /** Selected names mapped into the displayed rows (alias selections map to the canonical row). */
   const selectedDisplayNames = new Set(
     selectedTags.map((name) => canonicalByName.get(name)?.name ?? name),
@@ -160,6 +164,7 @@ export default function TagFilterPanel({
         searchCatalog={catalogReady ? catalog : undefined}
         placeholder={t('Search all tags...')}
         toolbarActions={toolbarActions}
+        underTagSearch={underTagSearch}
         disabled={!hasTags}
         separateGroupSearch
         tagMode={tagMode}

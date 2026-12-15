@@ -5,11 +5,13 @@ import TagFilterPanel from '../TagFilterPanel'
 import PaginationBar, { type PageSizeOption } from './PaginationBar'
 
 interface TagFilterConfig {
+  contentGroupIds?: string
   selectedTags: string[]
   onToggle: (name: string) => void
   expanded?: boolean
   onExpandedChange?: (expanded: boolean) => void
   toolbarActions?: ReactNode
+  underTagSearch?: ReactNode
   onClearSelected?: () => void
   tagMode: 'and' | 'or'
   onTagModeChange: (mode: 'and' | 'or') => void
@@ -64,7 +66,7 @@ export default function MediaCollectionView({
     tagFilter &&
     (items.length > 0 ||
       tagFilter.selectedTags.length > 0 ||
-      Boolean(tagFilter.toolbarActions))
+      Boolean(tagFilter.toolbarActions || tagFilter.underTagSearch))
 
   const paginationBar =
     items.length > 0 ? (
@@ -85,12 +87,14 @@ export default function MediaCollectionView({
     <>
       {showTagFilter && (
         <TagFilterPanel
+          contentGroupIds={tagFilter.contentGroupIds}
           items={items}
           selectedTags={tagFilter.selectedTags}
           onToggle={tagFilter.onToggle}
           expanded={tagFilter.expanded}
           onExpandedChange={tagFilter.onExpandedChange}
           toolbarActions={tagFilter.toolbarActions}
+          underTagSearch={tagFilter.underTagSearch}
           onClearSelected={tagFilter.onClearSelected}
           tagMode={tagFilter.tagMode}
           onTagModeChange={tagFilter.onTagModeChange}

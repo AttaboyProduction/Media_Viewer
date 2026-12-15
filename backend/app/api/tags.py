@@ -3,7 +3,9 @@ from collections import defaultdict
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session, joinedload
 
-from backend.app.db.models import Tag, TagAlias, TagGroup, TagGroupLink
+from backend.app.db.models import MediaItem, MediaTag, Tag, TagAlias, TagGroup, TagGroupLink
+from backend.app.api.content_groups import parse_space_ids
+from backend.app.services.content_group_service import space_media_ids
 from backend.app.db.session import get_db
 from backend.app.schemas import (
     TagAliasBatchRequest,
@@ -104,6 +106,8 @@ def build_tag_out(db: Session, tag: Tag) -> TagOut:
 def list_tags(
     include_deleted: bool = False,
     raw: bool = False,
+    content_group_id: int | None = None,
+    content_group_ids: str | None = None,
     db: Session = Depends(get_db),
 ) -> list[TagOut]:
     """Batched list: one query each for aliases, usage counts, alias names, and group links.
@@ -114,6 +118,14 @@ def list_tags(
     query = db.query(Tag).options(joinedload(Tag.group))
     if not include_deleted:
         query = query.filter(Tag.is_deleted.is_(False))
+    space_ids = parse_space_ids(content_group_id, content_group_ids)
+    if space_ids:
+        group_tag_ids = (
+            db.query(MediaTag.tag_id)
+            .join(MediaItem, MediaItem.id == MediaTag.media_id)
+            .filter(MediaItem.id.in_(space_media_ids(db, space_ids)), MediaItem.is_discarded.is_(False))
+        )
+        query = query.filter(Tag.id.in_(group_tag_ids))
 
     tags = query.order_by(Tag.name).all()
     canonical_map = resolve_canonical_tags(db, tags)
