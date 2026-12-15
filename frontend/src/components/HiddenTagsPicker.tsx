@@ -17,10 +17,11 @@ import { SearchableTagMultiSelect } from './TagChipSelect'
 interface Props {
   tagValue: string
   groupValue: string
+  contentRule?: boolean
   onChange: (tags: string, groups: string) => void
 }
 
-export default function HiddenTagsPicker({ tagValue, groupValue, onChange }: Props) {
+export default function HiddenTagsPicker({ tagValue, groupValue, contentRule = false, onChange }: Props) {
   const { data: allTags = [] } = useQuery({ queryKey: ['tags'], queryFn: () => fetchTags() })
   const { data: groups = [] } = useQuery({ queryKey: ['tag-groups'], queryFn: fetchTagGroups })
 
@@ -103,10 +104,11 @@ export default function HiddenTagsPicker({ tagValue, groupValue, onChange }: Pro
   return (
     <div className="hidden-tags-picker">
       <div className="hidden-tags-current">
-        <span className="hidden-tags-current-label">Currently hidden</span>
+        <span className="hidden-tags-current-label">{contentRule ? t('Rule matches') : 'Currently hidden'}</span>
         <p className="settings-field-hint hidden-tags-current-hint">
-          Media with these tags or groups is hidden when Hide hidden tags is on in the viewer. Click
-          a chip to remove it.
+          {contentRule
+            ? t('Media with any of these tags or groups is blurred. Click a chip to remove it.')
+            : 'Media with these tags or groups is hidden when Hide hidden tags is on in the viewer. Click a chip to remove it.'}
         </p>
         {selectedGroups.length > 0 || individualTagNames.length > 0 ? (
           <div className="exclude-tags-selected hidden-tags-current-chips">
@@ -143,15 +145,19 @@ export default function HiddenTagsPicker({ tagValue, groupValue, onChange }: Pro
       </div>
 
       <div className="hidden-tags-add">
-        <p className="hidden-tags-add-heading">Select tags to hide</p>
-        <p className="settings-field-hint hidden-tags-add-hint">
-          Choose groups or individual tags below. They appear in Currently hidden when selected.
-        </p>
+        <p className="hidden-tags-add-heading">{contentRule ? t('Select tags or groups to blur') : 'Select tags to hide'}</p>
+        {!contentRule && (
+          <p className="settings-field-hint hidden-tags-add-hint">
+            Choose groups or individual tags below. They appear in Currently hidden when selected.
+          </p>
+        )}
 
         <div className="hidden-tags-section">
           <span className="hidden-tags-section-label">Tag groups to hide</span>
           <p className="settings-field-hint hidden-tags-section-hint">
-            Hides every tag in the group, including tags added to that group later.
+            {contentRule
+              ? t('Matches every tag in the group, including tags added later.')
+              : 'Hides every tag in the group, including tags added to that group later.'}
           </p>
           <SearchableGroupMultiSelect
             groups={groups}

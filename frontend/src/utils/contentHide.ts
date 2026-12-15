@@ -1,7 +1,8 @@
 import type { ContentHideRule } from '../types/appSettings'
+import { tagBelongsToGroupKeys } from './tagList'
 
 export type ContentHideTagged = {
-  tags: Array<{ name: string }>
+  tags: Array<{ name: string; group?: { key: string } | null; groups?: { key: string }[] | null }>
 }
 
 /** Rules that match the item and are not yet revealed. */
@@ -13,8 +14,10 @@ export function lockedRulesForMedia(
   const revealed = new Set(revealedIds)
   const tagNames = new Set(item.tags.map((t) => t.name))
   return rules.filter((rule) => {
-    if (revealed.has(rule.id) || rule.tag_names.length === 0) return false
-    return rule.tag_names.some((name) => tagNames.has(name))
+    if (revealed.has(rule.id)) return false
+    const keys = rule.tag_group_keys ?? []
+    return rule.tag_names.some((name) => tagNames.has(name)) ||
+      item.tags.some((tag) => tagBelongsToGroupKeys({ ...tag, group: tag.group ?? null }, keys))
   })
 }
 
@@ -66,13 +69,28 @@ export function excludeTagsForMediaQuery(
   return merged.length > 0 ? merged : undefined
 }
 
+/** Merge locked rule groups into the exclusions only during tag filtering. */
+export function excludeGroupsForMediaQuery(
+  selectedTags: string[],
+  baseGroups: string[] | undefined,
+  rules: ContentHideRule[],
+  revealedIds: Iterable<string>,
+): string[] | undefined {
+  const revealed = new Set(revealedIds)
+  const ruleGroups = selectedTags.length > 0
+    ? rules.filter((rule) => !revealed.has(rule.id)).flatMap((rule) => rule.tag_group_keys ?? [])
+    : []
+  const merged = [...new Set([...(baseGroups ?? []), ...ruleGroups])]
+  return merged.length > 0 ? merged : undefined
+}
+
 /** Pending rules for the toolbar (all not-yet-revealed configured rules). */
 export function pendingRevealRules(
   rules: ContentHideRule[],
   revealedIds: Iterable<string>,
 ): ContentHideRule[] {
   const revealed = new Set(revealedIds)
-  return rules.filter((rule) => !revealed.has(rule.id) && rule.tag_names.length > 0)
+  return rules.filter((rule) => !revealed.has(rule.id) && (rule.tag_names.length > 0 || !!rule.tag_group_keys?.length))
 }
 
 export function mergeRevealedRuleIds(

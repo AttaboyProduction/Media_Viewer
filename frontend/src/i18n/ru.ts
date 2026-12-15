@@ -74,8 +74,8 @@ export const RU_TRANSLATIONS: Record<string, string> = {
   'Recalculating…': 'Пересчёт…',
   'Recalculate tag counts': 'Пересчитать количество тегов',
   'Hide content': 'Скрытие контента',
-  'Blur previews and full views for media that have any tag in a rule. Reveal is saved in settings (Viewer Show hidden content or tap a blurred card). Use Hide again here to re-blur a rule or all rules.':
-    'Размывать превью и полный просмотр файлов с тегом из правила. Показ запоминается в настройках («Показать скрытый контент» на просмотре или щелчок по размытой карточке). Нажмите «Скрыть» здесь снова, чтобы заново размыть правило или все правила.',
+  'Blur previews and full views for media that match any tag or tag group in a rule. Reveal is saved in settings (Viewer Show hidden content or tap a blurred card). Use Hide again here to re-blur a rule or all rules.':
+    'Размывать превью и полный просмотр файлов с любым тегом или группой тегов из правила. Показ запоминается в настройках («Показать скрытый контент» на просмотре или щелчок по размытой карточке). Нажмите «Скрыть» здесь снова, чтобы заново размыть правило или все правила.',
 
   // AppSettingsPage — Viewer section
   'UI': 'Интерфейс',
@@ -743,6 +743,12 @@ export const RU_TRANSLATIONS: Record<string, string> = {
   'Search groups...': 'Искать группы...',
   'Search all tags...': 'Искать все теги...',
   'Search library tags...': 'Искать теги библиотеки...',
+  'Rule matches': 'Условия правила',
+  'Select tags or groups to blur': 'Выберите теги или группы для размытия',
+  'Media with any of these tags or groups is blurred. Click a chip to remove it.':
+    'Файлы с любым из этих тегов или групп размываются. Нажмите на метку, чтобы удалить её.',
+  'Matches every tag in the group, including tags added later.':
+    'Правило охватывает все теги группы, включая добавленные позже.',
   'Search groups to hide...': 'Искать группы для скрытия...',
   'Search tags to hide...': 'Искать теги для скрытия...',
   'Search tags to exclude...': 'Искать исключаемые теги...',
@@ -823,8 +829,8 @@ export const RU_TRANSLATIONS: Record<string, string> = {
     'Оставить отмеченные файлы; остальные в группе будут скрыты',
   'Keep every file in this group; they will not show as similar/identical again':
     'Оставить все файлы группы; они больше не будут показываться как похожие/идентичные',
-  'No hide rules yet. Add a rule with one or more tags to blur matching media.':
-    'Правил скрытия пока нет. Добавьте правило с одним или несколькими тегами, чтобы размывать подходящие файлы.',
+  'No hide rules yet. Add a rule with tags or tag groups to blur matching media.':
+    'Правил скрытия пока нет. Добавьте правило с тегами или группами тегов, чтобы размывать подходящие файлы.',
   'No rules': 'Нет правил',
   'Open in library': 'Открыть в библиотеке',
   'Permanently delete this file and all metadata (tags, ratings)? This cannot be undone.':

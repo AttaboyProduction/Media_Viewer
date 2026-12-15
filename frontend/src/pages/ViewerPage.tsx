@@ -28,7 +28,7 @@ import {
   type ViewerSort,
 } from '../types/appSettings'
 import type { MediaItem } from '../types'
-import { excludeTagsForMediaQuery } from '../utils/contentHide'
+import { excludeGroupsForMediaQuery, excludeTagsForMediaQuery } from '../utils/contentHide'
 import { joinCommaSeparatedTags, parseCommaSeparatedTags } from '../utils/tagList'
 import { paginationTotalPages } from '../utils/pagination'
 import { columnCountForViewerGrid } from '../utils/viewerGrid'
@@ -348,6 +348,12 @@ export default function ViewerPage() {
   )
   const hasHiddenConfig = hiddenTagNames.length > 0 || hiddenGroupKeys.length > 0
 
+  const mediaExcludeGroups = useMemo(
+    () => excludeGroupsForMediaQuery(
+      selectedTags, hideExcluded ? hiddenGroupKeys : undefined, prefs.content_hide_rules, prefs.content_hide_revealed_rule_ids,
+    ),
+    [selectedTags, hideExcluded, hiddenGroupKeys, prefs.content_hide_rules, prefs.content_hide_revealed_rule_ids],
+  )
   const mediaExcludeTags = useMemo(
     () =>
       excludeTagsForMediaQuery(
@@ -404,7 +410,7 @@ export default function ViewerPage() {
       includeDiscarded,
       hideExcluded,
       hiddenTagNames,
-      hiddenGroupKeys,
+      mediaExcludeGroups,
       mediaExcludeTags,
       sort,
       requestCursor ?? null,
@@ -422,7 +428,7 @@ export default function ViewerPage() {
         ...ratingFilterApi(ratingFilter),
         include_discarded: includeDiscarded!,
         exclude_tags: mediaExcludeTags,
-        exclude_tag_groups: hideExcluded ? hiddenGroupKeys : undefined,
+        exclude_tag_groups: mediaExcludeGroups,
         sort,
         cursor: requestCursor,
         seed: sort === 'random' ? randomSeed : undefined,
@@ -442,7 +448,7 @@ export default function ViewerPage() {
         prev[7] === includeDiscarded &&
         prev[8] === hideExcluded &&
         JSON.stringify(prev[9]) === JSON.stringify(hiddenTagNames) &&
-        JSON.stringify(prev[10]) === JSON.stringify(hiddenGroupKeys) &&
+        JSON.stringify(prev[10]) === JSON.stringify(mediaExcludeGroups) &&
         JSON.stringify(prev[11]) === JSON.stringify(mediaExcludeTags)
       return sameHideFilters ? previousData : undefined
     },
@@ -502,7 +508,7 @@ export default function ViewerPage() {
           includeDiscarded,
           hideExcluded,
           hiddenTagNames,
-          hiddenGroupKeys,
+          mediaExcludeGroups,
           mediaExcludeTags,
           sort,
           cursor ?? null,
@@ -520,7 +526,7 @@ export default function ViewerPage() {
             ...ratingFilterApi(ratingFilter),
             include_discarded: includeDiscarded!,
             exclude_tags: mediaExcludeTags,
-            exclude_tag_groups: hideExcluded ? hiddenGroupKeys : undefined,
+            exclude_tag_groups: mediaExcludeGroups,
             sort,
             cursor,
             seed: sort === 'random' ? randomSeed : undefined,
@@ -539,7 +545,7 @@ export default function ViewerPage() {
       includeDiscarded,
       hideExcluded,
       hiddenTagNames,
-      hiddenGroupKeys,
+      mediaExcludeGroups,
       mediaExcludeTags,
       collectionsOnly,
       collectionCovers,
@@ -752,7 +758,7 @@ export default function ViewerPage() {
         includeDiscarded,
         hideExcluded,
         hiddenTagNames,
-        hiddenGroupKeys,
+        mediaExcludeGroups,
         mediaExcludeTags,
         sort,
         listCursor,
@@ -768,7 +774,7 @@ export default function ViewerPage() {
       includeDiscarded,
       hideExcluded,
       hiddenTagNames,
-      hiddenGroupKeys,
+      mediaExcludeGroups,
       mediaExcludeTags,
       collectionsOnly,
       collectionCovers,
@@ -794,7 +800,7 @@ export default function ViewerPage() {
           includeDiscarded,
           hideExcluded,
           hiddenTagNames,
-          hiddenGroupKeys,
+          mediaExcludeGroups,
           mediaExcludeTags,
           sort,
           cursor ?? null,
@@ -812,7 +818,7 @@ export default function ViewerPage() {
             ...ratingFilterApi(ratingFilter),
             include_discarded: includeDiscarded!,
             exclude_tags: mediaExcludeTags,
-            exclude_tag_groups: hideExcluded ? hiddenGroupKeys : undefined,
+            exclude_tag_groups: mediaExcludeGroups,
             sort,
             cursor,
             seed: sort === 'random' ? randomSeed : undefined,
@@ -831,7 +837,7 @@ export default function ViewerPage() {
       includeDiscarded,
       hideExcluded,
       hiddenTagNames,
-      hiddenGroupKeys,
+      mediaExcludeGroups,
       mediaExcludeTags,
       collectionsOnly,
       collectionCovers,

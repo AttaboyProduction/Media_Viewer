@@ -21,7 +21,7 @@ import { useSuppressPageSwitchDim } from '../hooks/useSuppressPageSwitchDim'
 import { usePersistedPageSize } from '../hooks/usePersistedPageSize'
 import { useMediaMultiSelect } from '../hooks/useMediaMultiSelect'
 import { useIsTypingFocused } from '../hooks/useIsTypingFocused'
-import { excludeTagsForMediaQuery } from '../utils/contentHide'
+import { excludeGroupsForMediaQuery, excludeTagsForMediaQuery } from '../utils/contentHide'
 import { paginationTotalPages } from '../utils/pagination'
 import { fileIndexOnPage } from '../utils/mediaViewerActions'
 import { registerEscapeHandler } from '../utils/escapeStack'
@@ -160,6 +160,12 @@ export default function RecentScrapedMediaPanel() {
   })
   const scope = showAll ? 'all' : 'session'
   const prefs = appSettings ?? DEFAULT_APP_SETTINGS
+  const mediaExcludeGroups = useMemo(
+    () => excludeGroupsForMediaQuery(
+      selectedTags, undefined, prefs.content_hide_rules, prefs.content_hide_revealed_rule_ids,
+    ),
+    [selectedTags, prefs.content_hide_rules, prefs.content_hide_revealed_rule_ids],
+  )
   const mediaExcludeTags = useMemo(
     () =>
       excludeTagsForMediaQuery(
@@ -205,9 +211,10 @@ export default function RecentScrapedMediaPanel() {
       selectedTags,
       tagMode,
       mediaExcludeTags,
+      mediaExcludeGroups,
     ],
     queryFn: () =>
-      fetchRecentScrapedMedia(page, pageSize!, selectedTags, scope, tagMode, mediaExcludeTags),
+      fetchRecentScrapedMedia(page, pageSize!, selectedTags, scope, tagMode, mediaExcludeTags, mediaExcludeGroups),
     enabled: pageSizeReady && (showAll || recentCount > 0),
     // Never keep "all" library results when session is empty / scope flipped.
     placeholderData: (previousData) => (sessionEmpty ? undefined : previousData),
@@ -310,6 +317,7 @@ export default function RecentScrapedMediaPanel() {
           selectedTags,
           tagMode,
           mediaExcludeTags,
+          mediaExcludeGroups,
         ],
         queryFn: () =>
           fetchRecentScrapedMedia(
@@ -319,9 +327,10 @@ export default function RecentScrapedMediaPanel() {
             scope,
             tagMode,
             mediaExcludeTags,
+            mediaExcludeGroups,
           ),
       }),
-    [queryClient, scope, pageSize, selectedTags, tagMode, mediaExcludeTags],
+    [queryClient, scope, pageSize, selectedTags, tagMode, mediaExcludeTags, mediaExcludeGroups],
   )
   usePreviewPageWindow({
     scope: 'scrape-recent',
@@ -332,6 +341,7 @@ export default function RecentScrapedMediaPanel() {
       selectedTags,
       tagMode,
       mediaExcludeTags,
+      mediaExcludeGroups,
     }),
     page,
     totalPages,

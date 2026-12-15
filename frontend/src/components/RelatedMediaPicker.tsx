@@ -9,7 +9,7 @@ import { usePageClamp } from '../hooks/usePageClamp'
 import { usePreviewPageWindow } from '../hooks/usePreviewPageWindow'
 import { useSuppressPageSwitchDim } from '../hooks/useSuppressPageSwitchDim'
 import type { MediaItem } from '../types'
-import { excludeTagsForMediaQuery } from '../utils/contentHide'
+import { excludeGroupsForMediaQuery, excludeTagsForMediaQuery } from '../utils/contentHide'
 import { parseCommaSeparatedTags } from '../utils/tagList'
 import { DEFAULT_APP_SETTINGS } from '../types/appSettings'
 import { paginationTotalPages } from '../utils/pagination'
@@ -107,6 +107,12 @@ export default function RelatedMediaPicker({
   )
   const hasHiddenConfig = hiddenTagNames.length > 0 || hiddenGroupKeys.length > 0
   const prefs = appSettings ?? DEFAULT_APP_SETTINGS
+  const mediaExcludeGroups = useMemo(
+    () => excludeGroupsForMediaQuery(
+      selectedTags, hideExcluded ? hiddenGroupKeys : undefined, prefs.content_hide_rules, prefs.content_hide_revealed_rule_ids,
+    ),
+    [selectedTags, hideExcluded, hiddenGroupKeys, prefs.content_hide_rules, prefs.content_hide_revealed_rule_ids],
+  )
   const mediaExcludeTags = useMemo(
     () =>
       excludeTagsForMediaQuery(
@@ -149,7 +155,7 @@ export default function RelatedMediaPicker({
       tagMode,
       hideExcluded,
       hiddenTagNames,
-      hiddenGroupKeys,
+      mediaExcludeGroups,
       mediaExcludeTags,
     ],
     queryFn: () =>
@@ -163,7 +169,7 @@ export default function RelatedMediaPicker({
         add_to_collection: collectionFilter,
         exclude_id: sourceId,
         exclude_tags: mediaExcludeTags,
-        exclude_tag_groups: hideExcluded ? hiddenGroupKeys : undefined,
+        exclude_tag_groups: mediaExcludeGroups,
       }),
     enabled: pickerOpen && hideExcluded !== null && !showSuggestions,
   })
@@ -206,7 +212,7 @@ export default function RelatedMediaPicker({
           tagMode,
           hideExcluded,
           hiddenTagNames,
-          hiddenGroupKeys,
+          mediaExcludeGroups,
           mediaExcludeTags,
         ],
         queryFn: () =>
@@ -220,7 +226,7 @@ export default function RelatedMediaPicker({
             add_to_collection: collectionFilter,
             exclude_id: sourceId,
             exclude_tags: mediaExcludeTags,
-            exclude_tag_groups: hideExcluded ? hiddenGroupKeys : undefined,
+            exclude_tag_groups: mediaExcludeGroups,
           }),
       }),
     [
@@ -231,7 +237,7 @@ export default function RelatedMediaPicker({
       tagMode,
       hideExcluded,
       hiddenTagNames,
-      hiddenGroupKeys,
+      mediaExcludeGroups,
       mediaExcludeTags,
     ],
   )
@@ -244,7 +250,7 @@ export default function RelatedMediaPicker({
       tagMode,
       hideExcluded,
       hiddenTagNames,
-      hiddenGroupKeys,
+      mediaExcludeGroups,
       mediaExcludeTags,
     }),
     page,

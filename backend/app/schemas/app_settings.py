@@ -7,6 +7,7 @@ class ContentHideRule(BaseModel):
     id: str
     label: str = ""
     tag_names: list[str] = Field(default_factory=list)
+    tag_group_keys: list[str] = Field(default_factory=list)
     message: str = ""
 
 

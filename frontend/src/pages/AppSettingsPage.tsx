@@ -354,7 +354,7 @@ export default function AppSettingsPage() {
       <div className="panel">
         <h2>{t('Hide content')}</h2>
         <p className="settings-hint">
-          {t('Blur previews and full views for media that have any tag in a rule. Reveal is saved in settings (Viewer Show hidden content or tap a blurred card). Use Hide again here to re-blur a rule or all rules.')}
+          {t('Blur previews and full views for media that match any tag or tag group in a rule. Reveal is saved in settings (Viewer Show hidden content or tap a blurred card). Use Hide again here to re-blur a rule or all rules.')}
         </p>
         <ContentHideRulesEditor
           rules={settings.content_hide_rules}

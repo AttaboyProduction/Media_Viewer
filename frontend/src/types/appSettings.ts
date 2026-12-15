@@ -30,6 +30,7 @@ export interface ContentHideRule {
   /** Display name in Settings; defaults to Rule #N. */
   label: string
   tag_names: string[]
+  tag_group_keys?: string[]
   message: string
 }
 

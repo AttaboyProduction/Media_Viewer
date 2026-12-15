@@ -1,4 +1,5 @@
 import {
+  excludeGroupsForMediaQuery,
   excludeTagsForMediaQuery,
   isMediaContentHidden,
   lockedContentHideTagNames,
@@ -75,3 +76,14 @@ assert(
 )
 
 console.log('contentHide.selftest: ok')
+
+const groupRules: ContentHideRule[] = [
+  { id: 'group', label: 'Group', tag_names: [], tag_group_keys: ['sensitive'], message: '' },
+]
+const groupedMedia = { tags: [{ name: 'new-tag', group: { key: 'other' }, groups: [{ key: 'sensitive' }] }] }
+assert(isMediaContentHidden(groupRules, [], groupedMedia), 'group-only rule matches secondary memberships')
+assert(!isMediaContentHidden(groupRules, ['group'], groupedMedia), 'revealing a group rule unlocks media')
+assert(pendingRevealRules(groupRules, []).length === 1, 'group-only rule can be revealed')
+assert(excludeGroupsForMediaQuery(['cute'], ['base'], groupRules, [])?.join() === 'base,sensitive', 'tag filter excludes locked groups')
+assert(excludeGroupsForMediaQuery([], undefined, groupRules, []) === undefined, 'no tag filter leaves group matches visible but blurred')
+assert(excludeGroupsForMediaQuery(['cute'], undefined, groupRules, ['group']) === undefined, 'revealed groups no longer excluded')

@@ -165,7 +165,14 @@ def _normalize_content_hide_rules(value: object) -> list[dict]:
                 names.append(name)
         message = str(item.get("message") or "").strip()
         label = str(item.get("label") or "").strip()
-        out.append({"id": rid, "label": label, "tag_names": names, "message": message})
+        raw_groups = item.get("tag_group_keys")
+        groups = list(dict.fromkeys(
+            key.strip() for key in raw_groups if isinstance(key, str) and key.strip()
+        )) if isinstance(raw_groups, list) else []
+        out.append({
+            "id": rid, "label": label, "tag_names": names,
+            "tag_group_keys": groups, "message": message,
+        })
     for index, rule in enumerate(out, start=1):
         if not rule["label"]:
             rule["label"] = f"Rule #{index}"

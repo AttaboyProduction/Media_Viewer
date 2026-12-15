@@ -1,16 +1,13 @@
 import { t } from '../i18n'
-import { useQuery } from '@tanstack/react-query'
 import { useEffect, useMemo, useState } from 'react'
 
-import { fetchTags } from '../api/client'
-import type { Tag } from '../types'
 import type { ContentHideRule } from '../types/appSettings'
 import {
   defaultContentHideRuleLabel,
   newContentHideRuleId,
 } from '../utils/contentHide'
-import TagChip from './TagChip'
-import { SearchableTagMultiSelect } from './TagChipSelect'
+import { joinCommaSeparatedTags, parseCommaSeparatedTags } from '../utils/tagList'
+import HiddenTagsPicker from './HiddenTagsPicker'
 import { SettingsOption } from './SettingsOption'
 
 type Props = {
@@ -26,7 +23,6 @@ export default function ContentHideRulesEditor({
   onChange,
   onRevealedChange,
 }: Props) {
-  const { data: allTags = [] } = useQuery({ queryKey: ['tags'], queryFn: () => fetchTags() })
   const revealedSet = useMemo(() => new Set(revealedRuleIds), [revealedRuleIds])
   const anyRevealed = rules.some((r) => revealedSet.has(r.id))
   // Expanded when empty; collapsed by default once any rules exist.
@@ -112,7 +108,7 @@ export default function ContentHideRulesEditor({
           <div className="content-hide-rules-list-body">
             {rules.length === 0 && (
               <p className="settings-hint">
-                {t('No hide rules yet. Add a rule with one or more tags to blur matching media.')}
+                {t('No hide rules yet. Add a rule with tags or tag groups to blur matching media.')}
               </p>
             )}
             {rules.map((rule, index) => (
@@ -120,7 +116,6 @@ export default function ContentHideRulesEditor({
                 key={rule.id}
                 rule={rule}
                 index={index}
-                allTags={allTags}
                 revealed={revealedSet.has(rule.id)}
                 open={openIds.has(rule.id)}
                 onToggle={() => toggleOpen(rule.id)}
@@ -142,7 +137,6 @@ export default function ContentHideRulesEditor({
 function ContentHideRuleRow({
   rule,
   index,
-  allTags,
   revealed,
   open,
   onToggle,
@@ -152,7 +146,6 @@ function ContentHideRuleRow({
 }: {
   rule: ContentHideRule
   index: number
-  allTags: Tag[]
   revealed: boolean
   open: boolean
   onToggle: () => void
@@ -162,16 +155,6 @@ function ContentHideRuleRow({
 }) {
   const fallbackLabel = defaultContentHideRuleLabel(index + 1)
   const displayLabel = rule.label.trim() || fallbackLabel
-
-  const selectedIds = useMemo(
-    () => allTags.filter((t) => rule.tag_names.includes(t.name)).map((t) => t.id),
-    [allTags, rule.tag_names],
-  )
-
-  const selectedTags = useMemo(
-    () => allTags.filter((t) => rule.tag_names.includes(t.name)),
-    [allTags, rule.tag_names],
-  )
 
   const [messageDraft, setMessageDraft] = useState(rule.message)
   const [messageFocused, setMessageFocused] = useState(false)
@@ -247,39 +230,14 @@ function ContentHideRuleRow({
               }}
             />
           </SettingsOption>
-          <span className="settings-hint">Tags (any match blurs)</span>
-          {selectedTags.length > 0 && (
-            <div className="content-hide-rule-tags" aria-label="Selected tags">
-              {selectedTags.map((tag) => (
-                <TagChip
-                  key={tag.id}
-                  tag={{
-                    name: tag.name,
-                    color: tag.color,
-                    group: tag.group,
-                    is_manual: false,
-                  }}
-                  active
-                  onClick={() =>
-                    onChange({
-                      tag_names: rule.tag_names.filter((n) => n !== tag.name),
-                    })
-                  }
-                />
-              ))}
-            </div>
-          )}
-          <SearchableTagMultiSelect
-            tags={allTags}
-            selectedIds={selectedIds}
-            showSelectedPanel={false}
-            searchPlaceholder="Add tags to this rule…"
-            onChange={(ids) => {
-              const names = ids
-                .map((id) => allTags.find((t) => t.id === id)?.name)
-                .filter((name): name is string => Boolean(name))
-              onChange({ tag_names: names })
-            }}
+          <HiddenTagsPicker
+            contentRule
+            tagValue={joinCommaSeparatedTags(rule.tag_names)}
+            groupValue={joinCommaSeparatedTags(rule.tag_group_keys ?? [])}
+            onChange={(tags, groups) => onChange({
+              tag_names: parseCommaSeparatedTags(tags),
+              tag_group_keys: parseCommaSeparatedTags(groups),
+            })}
           />
           <SettingsOption label={t('Reveal message (optional)')}>
             <input

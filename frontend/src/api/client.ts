@@ -356,6 +356,7 @@ export function fetchRecentScrapedMedia(
   scope: 'session' | 'all' = 'session',
   tagMode: TagMatchMode = 'and',
   excludeTags: string[] = [],
+  excludeGroups: string[] = [],
 ) {
   const params = new URLSearchParams({
     page: String(page),
@@ -367,6 +368,7 @@ export function fetchRecentScrapedMedia(
     params.set('tag_mode', tagMode)
   }
   if (excludeTags.length) params.set('exclude_tags', excludeTags.join(','))
+  if (excludeGroups.length) params.set('exclude_tag_groups', excludeGroups.join(','))
   return request<MediaListResponse>(`/scrape/recent-media?${params}`)
 }
 
