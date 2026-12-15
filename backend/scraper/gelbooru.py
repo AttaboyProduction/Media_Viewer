@@ -16,6 +16,7 @@ from urllib.parse import parse_qs, quote, urlencode, urljoin, urlparse, urlunpar
 from xml.etree import ElementTree
 
 from bs4 import BeautifulSoup
+from backend.scraper.listing_metadata import cached_tag_types, listed_post, remember_post, remember_tag_types
 
 logger = logging.getLogger(__name__)
 
@@ -32,7 +33,6 @@ GELBOORU_TAG_GROUPS = {
 SORT_OLDEST = "sort:id:asc"
 
 _MAX_PAGES = 500
-_PAGE_SIZE = 100
 _SOFT_CAP = 10_000
 
 _USER_AGENT = (
@@ -65,7 +65,9 @@ def is_gelbooru_site(site: dict | None = None) -> bool:
         from backend.scraper.sites import get_selected_site
 
         site = get_selected_site() or {}
-    return str(site.get("profile") or "") == "gelbooru"
+    from backend.scraper.definitions import definition_for_site
+
+    return definition_for_site(site).engine == "gelbooru"
 
 
 def list_page_url(site: dict, tags: list[str], exclude: list[str]) -> str:
@@ -316,13 +318,9 @@ def _get_curl(url: str, referer: str) -> str:
 
 def _get_job_playwright(url: str, referer: str) -> str:
     client = _job_client
-    if client is None or client._engine is None:
+    if client is None:
         raise RuntimeError("No active scrape browser for DAPI")
-    headers = _headers(url, referer)
-    response = client._engine._api_context().request.get(url, headers=headers, timeout=60_000)
-    if not response.ok:
-        raise RuntimeError(f"HTTP {response.status}")
-    return response.text()
+    return client.request_text(url, headers=_headers(url, referer), timeout_ms=60_000)
 
 
 def _get_playwright(url: str, referer: str) -> str:
@@ -330,10 +328,7 @@ def _get_playwright(url: str, referer: str) -> str:
 
     headers = _headers(url, referer)
     with PlaywrightClient(ignore_https_errors=True) as client:
-        response = client._engine._api_context().request.get(url, headers=headers, timeout=60_000)  # type: ignore[union-attr]
-        if not response.ok:
-            raise RuntimeError(f"HTTP {response.status}")
-        return response.text()
+        return client.request_text(url, headers=headers, timeout_ms=60_000)
 
 
 def _post_page(site: dict, post_id: str) -> str:
@@ -369,7 +364,8 @@ def _tags_in_url(url: str) -> tuple[list[str], list[str]]:
 
 def load_tag_groups(site: dict, names: list[str], *, referer: str) -> dict[str, str]:
     """Name → group key. Empty when the tag API does not answer."""
-    found: dict[str, str] = {}
+    found = cached_tag_types(site, names)
+    names = [name for name in names if name not in found]
     try:
         for start in range(0, len(names), 40):
             chunk = names[start : start + 40]
@@ -397,7 +393,7 @@ def load_tag_groups(site: dict, names: list[str], *, referer: str) -> dict[str, 
                     found[name] = group
     except Exception as exc:  # noqa: BLE001 — names still save as general
         logger.info("Gelbooru tag types unavailable: %s", exc)
-        return {}
+    remember_tag_types(site, found)
     return found
 
 
@@ -406,8 +402,10 @@ def api_post_record(site: dict, post_url: str, post_id: str) -> dict | None:
     if not _api_listing_enabled(site):
         return None
     referer = post_url or _post_page(site, post_id)
-    data = fetch_json(api_url(site, s="post", q="index", id=post_id, limit=1), referer=referer)
-    item = parse_post_record(data)
+    item = listed_post(site, post_id)
+    if not item or not item.get("file_url") or not item.get("tags") or _posted_at(item) is None:
+        data = fetch_json(api_url(site, s="post", q="index", id=post_id, limit=1), referer=referer)
+        item = parse_post_record(data)
     if not item or (item.get("id") is not None and str(item["id"]) != post_id):
         return None
     file_url = item.get("file_url")
@@ -438,6 +436,9 @@ class _ApiPass:
         self.yielded = 0
 
     def run(self, site, gallery_url, sort, should_stop):
+        from backend.scraper.definitions import definition_for_site
+
+        page_size = definition_for_site(site).page_size
         include, exclude = _tags_in_url(gallery_url)
         referer = gallery_url
         yielded = 0
@@ -448,7 +449,7 @@ class _ApiPass:
                 site,
                 s="post",
                 q="index",
-                limit=_PAGE_SIZE,
+                limit=page_size,
                 pid=page_index,
                 tags=_tag_query(include, exclude, sort),
             )
@@ -482,10 +483,11 @@ class _ApiPass:
                     continue
                 yielded += 1
                 self.yielded += 1
+                remember_post(site, pid, item)
                 yield _post_page(site, pid)
                 if yielded >= _SOFT_CAP or (should_stop and should_stop()):
                     return
-            if len(posts) < _PAGE_SIZE:
+            if len(posts) < page_size:
                 return
 
 

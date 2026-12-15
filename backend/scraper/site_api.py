@@ -105,7 +105,18 @@ def post_api_url(post_page_url: str, post_id: str | None = None) -> str:
     pid = post_id or extract_post_id(post_page_url)
     if not pid:
         raise ValueError(f"Could not extract post id from URL: {post_page_url}")
-    return f"{api_origin_from_url(post_page_url)}/api/v2/post/{pid}"
+    from backend.scraper.definitions import definition_for_site
+    from backend.scraper.sites import get_selected_site
+
+    origin = api_origin_from_url(post_page_url)
+    site = get_selected_site() or {}
+    if (urlparse(str(site.get("base_url", ""))).hostname or "").removeprefix("www.") == (
+        urlparse(origin).hostname or ""
+    ).removeprefix("www."):
+        definition = definition_for_site(site)
+        if definition.engine == "rule34_xyz":
+            return origin + definition.post_path.format(id=pid)
+    return f"{origin}/api/v2/post/{pid}"
 
 
 def group_key_from_tag_type(tag_type: int | None, *, untyped_key: str = "unknown") -> str:

@@ -18,6 +18,7 @@ from backend.app.config import ROOT_DIR, settings
 logger = logging.getLogger(__name__)
 
 MANIFEST_NAME = "adapter.json"
+SCRAPER_DEFINITION_NAME = "scraper.json"
 SECRETS_NAME = "secrets.json"
 
 
@@ -305,6 +306,11 @@ def load_catalog_from_installed() -> tuple[dict[str, dict[str, Any]], dict[str, 
         parsed = parse_adapter_manifest(raw, folder_id=child.name)
         if not parsed or parsed.get("template"):
             continue
+        try:
+            definitions = _package_definitions(child, parsed)
+        except ValueError as exc:
+            logger.warning("Ignoring invalid scraper definitions from %s: %s", child.name, exc)
+            definitions = {}
         secrets = read_adapter_secrets(child)
         for site in parsed["sites"]:
             sid = site["id"]
@@ -319,8 +325,20 @@ def load_catalog_from_installed() -> tuple[dict[str, dict[str, Any]], dict[str, 
             if sid in scrapers:
                 logger.warning("Duplicate scraper id %s from %s; keeping first", sid, child)
                 continue
+            if sid in definitions:
+                scraper["definition"] = definitions[sid]
             scrapers[sid] = scraper
     return sites, scrapers
+
+
+def _package_definitions(folder: Path, manifest: dict):
+    from backend.scraper.definitions import load_definitions
+
+    path = folder / SCRAPER_DEFINITION_NAME
+    raw = _read_manifest(path)
+    if raw is None and path.exists():
+        raise ValueError("Invalid scraper.json")
+    return load_definitions(raw, {scraper["id"] for scraper in manifest["scrapers"]})
 
 
 def list_sites_requiring_api_auth() -> list[dict[str, Any]]:
@@ -387,6 +405,7 @@ def install_adapter_from_dir(src: Path) -> str:
             f"Adapter {parsed['id']!r} is a template (copy and edit it before installing)"
         )
     aid = parsed["id"]
+    _package_definitions(src, parsed)
     dest = installed_adapters_dir() / aid
     installed_adapters_dir().mkdir(parents=True, exist_ok=True)
     preserved_secrets: str | None = None
@@ -451,7 +470,9 @@ def sync_adapters_from_project() -> list[str]:
                 )
             except OSError:
                 current = None
-            if current and current == parsed:
+            if current and current == parsed and _read_manifest(
+                package / SCRAPER_DEFINITION_NAME
+            ) == _read_manifest(dest_manifest.parent / SCRAPER_DEFINITION_NAME):
                 continue
         updated.append(install_adapter_from_dir(package))
     return updated

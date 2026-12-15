@@ -14,6 +14,7 @@ from backend.app.schemas import ScrapeRunRequest
 from backend.scraper.client import PlaywrightClient
 from backend.scraper.gallery import extract_post_id
 from backend.scraper.job import ScrapeJob, compile_scrape_job, date_in_range, should_stop_for_date
+from backend.scraper.listing_metadata import listing_metadata_scope
 from backend.scraper.post import normalize_tag_name, scrape_post, scrape_post_from_api
 from backend.scraper.storage import (
     classify_stored_against_library,
@@ -1615,7 +1616,7 @@ def run_enqueue_job(job: ScrapeJob) -> ScrapeStatus:
         from backend.app.services.library_urls import build_library_url_index
 
         library_index = build_library_url_index(db)
-        with PlaywrightClient() as client:
+        with listing_metadata_scope(), PlaywrightClient() as client:
             from backend.scraper.gelbooru import bind_client, is_gelbooru_site
 
             gelbooru_job = is_gelbooru_site()
@@ -1672,6 +1673,9 @@ def run_enqueue_job(job: ScrapeJob) -> ScrapeStatus:
             scrape_status.current_url = None
         raise
     finally:
+        from backend.scraper.gelbooru import bind_client
+
+        bind_client(None)
         _finish_enqueue_job(my_id)
         db.close()
     return scrape_status
@@ -1698,7 +1702,7 @@ def run_job(job: ScrapeJob) -> ScrapeStatus:
         }
         library_index = build_library_url_index(db)
 
-        with PlaywrightClient() as client:
+        with listing_metadata_scope(), PlaywrightClient() as client:
             from backend.scraper.gelbooru import bind_client, is_gelbooru_site
 
             gelbooru_job = is_gelbooru_site()

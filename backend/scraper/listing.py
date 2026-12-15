@@ -53,20 +53,22 @@ def iter_gallery_post_urls(
     should_stop: Callable[[], bool] | None = None,
     site_id: str | None = None,
 ) -> Iterator[str]:
-    from backend.scraper.gelbooru import is_gelbooru_site, iter_posts
+    from backend.scraper.definitions import definition_for_site
+    from backend.scraper.gelbooru import iter_posts
     from backend.scraper.gallery import iter_post_urls
     from backend.scraper.sites import resolve_listing_site
 
     site = resolve_listing_site(gallery_url=gallery_url, site_id=site_id)
-    if is_gelbooru_site(site):
+    definition = definition_for_site(site)
+    if definition.engine == "gelbooru":
         yield from iter_posts(client, site, gallery_url, sort=sort, should_stop=should_stop)
         return
     seen: set[str] = set()
-    if site.get("id") == "rule34_xyz" and sort == "date_desc":
+    if definition.engine == "rule34_xyz" and sort == "date_desc":
         from backend.scraper.xyz_api import iter_gallery
 
         try:
-            for url in iter_gallery(site, gallery_url, should_stop=should_stop):
+            for url in iter_gallery(site, gallery_url, should_stop=should_stop, definition=definition):
                 seen.add(url)
                 yield url
             return

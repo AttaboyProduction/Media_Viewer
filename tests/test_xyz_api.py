@@ -4,12 +4,42 @@ from unittest.mock import patch
 import httpx
 
 from backend.scraper import gelbooru, xyz_api
+from backend.scraper.client import PlaywrightClient
+from backend.scraper.definitions import load_definitions
+from backend.scraper.listing_metadata import listing_metadata_scope, remember_post
 
 
 SITE = {"base_url": "https://rule34.xyz", "media_cdn_host": "https://cdn.example"}
 
 
 class ApiDiscoveryTests(unittest.TestCase):
+    def test_browser_is_started_only_when_requested(self):
+        with patch("backend.scraper.client.open_engine") as open_engine:
+            with PlaywrightClient() as client:
+                open_engine.assert_not_called()
+                client.new_page()
+                client.new_page()
+                open_engine.assert_called_once()
+            open_engine.return_value.close.assert_called_once()
+
+    def test_scraper_definition_rejects_external_endpoint(self):
+        raw = {"version": 1, "scrapers": {"xyz": {"engine": "rule34_xyz", "page_size": 25}}}
+        self.assertEqual(load_definitions(raw, {"xyz"})["xyz"].page_size, 25)
+        raw["scrapers"]["xyz"]["search_path"] = "https://example.test/api/search"
+        with self.assertRaises(ValueError):
+            load_definitions(raw, {"xyz"})
+
+    def test_gelbooru_reuses_complete_listing_metadata_only_for_the_run(self):
+        site = {"base_url": "https://example.test", "profile": "gelbooru"}
+        url = "https://example.test/index.php?page=post&s=view&id=7"
+        row = {"id": 7, "file_url": "https://cdn.example/7.jpg", "tags": "example", "created_at": "2026-01-02T03:04:05"}
+        with patch.object(gelbooru, "load_tag_groups", return_value={}), patch.object(gelbooru, "fetch_json", return_value=[row]) as fetch:
+            with listing_metadata_scope():
+                remember_post(site, "7", row)
+                self.assertEqual(gelbooru.api_post_record(site, url, "7")["media_url"], row["file_url"])
+                fetch.assert_not_called()
+            gelbooru.api_post_record(site, url, "7")
+            fetch.assert_called_once()
     def test_xyz_search_uses_cursor_and_tag_names(self):
         requests = []
 

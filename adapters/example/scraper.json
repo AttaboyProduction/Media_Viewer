@@ -1,0 +1,9 @@
+{
+  "version": 1,
+  "scrapers": {
+    "example_default": {
+      "engine": "browser",
+      "page_size": 60
+    }
+  }
+}

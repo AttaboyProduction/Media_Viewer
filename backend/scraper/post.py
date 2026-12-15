@@ -273,12 +273,22 @@ def scrape_post_from_api(post_url: str) -> PostData | None:
     from backend.app.services.app_settings import get_untyped_tag_group_key
     from backend.scraper.site_api import fetch_post_payload, tags_from_post_payload
 
-    payload = fetch_post_payload(post_url)
-    api_post_type = _api_type_from_payload(payload)
-    tags = tags_from_post_payload(payload, untyped_key=get_untyped_tag_group_key())
+    from backend.scraper.listing_metadata import listed_post
     from backend.scraper.xyz_api import file_candidates
 
-    candidates = file_candidates(site, post_id, payload) if site.get("id") == "rule34_xyz" else []
+    payload = listed_post(site, post_id)
+    if (
+        not payload
+        or not isinstance(payload.get("tags"), list)
+        or not file_candidates(site, post_id, payload)
+        or _posted_at_from_payload(payload) is None
+    ):
+        payload = fetch_post_payload(post_url)
+    api_post_type = _api_type_from_payload(payload)
+    tags = tags_from_post_payload(payload, untyped_key=get_untyped_tag_group_key())
+    from backend.scraper.definitions import definition_for_site
+
+    candidates = file_candidates(site, post_id, payload) if definition_for_site(site).engine == "rule34_xyz" else []
     if candidates:
         media_url, extension = candidates[0]
         media_type = "video" if extension.endswith(".mp4") else "image"
