@@ -82,6 +82,7 @@ export interface AppSettings {
   local_import_storage: 'link' | 'copy'
   /** Extension links wait until Run scrape. Off starts them as soon as they arrive. */
   never_auto_run_scrape: boolean
+  scrape_auto_retry: boolean
   /** How many media files download at the same time. 1–6, default 2. */
   scrape_concurrency: number
   /** auto = Obscura when installed, otherwise Playwright Chromium. */
@@ -156,6 +157,7 @@ export const DEFAULT_APP_SETTINGS: AppSettings = {
   scrape_skip_identical: false,
   local_import_storage: 'link',
   never_auto_run_scrape: false,
+  scrape_auto_retry: true,
   scrape_concurrency: 2,
   scrape_browser: 'auto',
   check_browser_updates_on_start: true,

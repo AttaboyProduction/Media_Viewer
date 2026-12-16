@@ -55,9 +55,9 @@ class ParallelDownloadTests(unittest.TestCase):
         current = 0
         peak = 0
 
-        def fake_process(client, db, job, url, existing):
+        def fake_process(client, db, job, url, existing, library_index):
             nonlocal current, peak
-            del client, db, job, url, existing
+            del client, db, job, url, existing, library_index
             with lock:
                 current += 1
                 peak = max(peak, current)
@@ -96,8 +96,8 @@ class ParallelDownloadTests(unittest.TestCase):
     def test_concurrency_one_stays_on_the_caller(self) -> None:
         threads: list[int] = []
 
-        def fake_process(client, db, job, url, existing):
-            del client, db, job, url, existing
+        def fake_process(client, db, job, url, existing, library_index):
+            del client, db, job, url, existing, library_index
             threads.append(threading.get_ident())
             return "ok"
 

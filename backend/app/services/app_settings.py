@@ -65,6 +65,7 @@ _DEFAULTS: dict = {
     "local_import_storage": "link",
     # On: extension links wait in Queue to scrape until Run scrape. Off (default) starts them immediately.
     "never_auto_run_scrape": False,
+    "scrape_auto_retry": True,
     # How many media files download at once. Clamped to 1–6.
     "scrape_concurrency": 2,
     # auto = Obscura when installed, otherwise Playwright Chromium.
@@ -233,6 +234,7 @@ def _normalize_settings(data: dict) -> dict:
     if merged.get("local_import_storage") not in ("link", "copy"):
         merged["local_import_storage"] = "link"
     merged["never_auto_run_scrape"] = bool(merged.get("never_auto_run_scrape", False))
+    merged["scrape_auto_retry"] = bool(merged.get("scrape_auto_retry", True))
     merged["scrape_concurrency"] = _clamp_int(merged.get("scrape_concurrency", 2), 1, 6, 2)
     scrape_dl_size = _clamp_int(merged.get("scrape_downloads_page_size", 18), 18, 90, 18)
     merged["scrape_downloads_page_size"] = (

@@ -34,6 +34,22 @@ def _job(urls: list[str]) -> ScrapeJob:
 
 
 class ScrapeLeftoverIdentityTests(unittest.TestCase):
+    def test_worker_retries_when_session_setup_interrupts_a_download(self) -> None:
+        url = "https://rule34.xyz/post/123"
+        with (
+            patch.object(pipeline, "_download_concurrency", return_value=1),
+            patch.object(pipeline, "_download_error_attempts", return_value=3),
+            patch.object(pipeline, "_cancelled", return_value=False),
+            patch.object(pipeline, "SessionLocal", side_effect=[RuntimeError("busy"), MagicMock()]) as session,
+            patch.object(pipeline, "_process_post_url", return_value="ok") as process,
+            patch.object(pipeline, "_complete_error") as complete_error,
+        ):
+            lanes = pipeline._DownloadLanes(MagicMock(), _job([url]), {})
+            self.assertEqual(lanes._worker(url), "ok")
+            self.assertEqual(session.call_count, 2)
+            process.assert_called_once()
+            complete_error.assert_not_called()
+
     def test_cancelled_retry_only_uses_cancelled_urls(self) -> None:
         status = pipeline.ScrapeStatus()
         status.source_key = "site_a"
@@ -300,17 +316,18 @@ class ScrapeLeftoverTests(unittest.TestCase):
         self.assertEqual(pipeline.scrape_status.errors, [])
         self.assertEqual(scrape_leftovers.unfinished_items(), [])
 
-    def test_error_attempts_follow_never_auto_run(self) -> None:
-        with patch(
-            "backend.app.services.app_settings.load_app_settings",
-            return_value={"never_auto_run_scrape": False},
-        ):
-            self.assertEqual(pipeline._download_error_attempts(), 3)
-        with patch(
-            "backend.app.services.app_settings.load_app_settings",
-            return_value={"never_auto_run_scrape": True},
-        ):
-            self.assertEqual(pipeline._download_error_attempts(), 1)
+    def test_error_attempts_can_be_disabled_in_manual_start_mode(self) -> None:
+        cases = [
+            ({"never_auto_run_scrape": True}, 3),
+            ({"never_auto_run_scrape": True, "scrape_auto_retry": True}, 3),
+            ({"never_auto_run_scrape": True, "scrape_auto_retry": False}, 1),
+            ({"never_auto_run_scrape": False, "scrape_auto_retry": False}, 3),
+        ]
+        for settings, expected in cases:
+            with self.subTest(settings=settings), patch(
+                "backend.app.services.app_settings.load_app_settings", return_value=settings,
+            ):
+                self.assertEqual(pipeline._download_error_attempts(), expected)
 
     def test_queue_urls_increase_the_total(self) -> None:
         done = "https://gallery.test/post/1"

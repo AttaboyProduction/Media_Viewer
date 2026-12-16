@@ -832,15 +832,12 @@ ERROR_DOWNLOAD_ATTEMPTS = 3
 
 
 def _download_error_attempts() -> int:
-    """How many times to try a failing file in this job before the Errors queue.
-
-    With Never auto-run scrape on: fail once and park in Errors.
-    Off (default): retry up to three times in the same job.
-    """
+    """Use one attempt only when retries are disabled in manual-start mode."""
     try:
         from backend.app.services.app_settings import load_app_settings
 
-        if bool(load_app_settings().get("never_auto_run_scrape", False)):
+        settings = load_app_settings()
+        if settings.get("never_auto_run_scrape", False) and not settings.get("scrape_auto_retry", True):
             return 1
     except Exception:  # noqa: BLE001 — settings must not block a scrape
         pass
@@ -1205,34 +1202,32 @@ class _DownloadLanes:
             self._reap(block=True)
 
     def _worker(self, url: str) -> str:
-        _browser_ok.ok = False
-        db = SessionLocal()
-        try:
-            return _process_post_url(
-                self.client,
-                db,
-                self.job,
-                url,
-                self.existing_posts,
-                self.library_index,
-            )
-        finally:
-            db.close()
+        return self._call(url, browser=False)
 
     def _call(self, url: str, *, browser: bool) -> str:
+        """Recover from session setup failures before processing the file."""
         _browser_ok.ok = browser
-        db = SessionLocal()
-        try:
-            return _process_post_url(
-                self.client,
-                db,
-                self.job,
-                url,
-                self.existing_posts,
-                self.library_index,
-            )
-        finally:
-            db.close()
+        attempts = _download_error_attempts()
+        for attempt in range(1, attempts + 1):
+            if _cancelled() or scrape_status.job_id != self._job_id:
+                return "stop_cancel"
+            try:
+                db = SessionLocal()
+            except Exception as exc:  # noqa: BLE001 — isolate per-file setup failures
+                if _cancelled() or scrape_status.job_id != self._job_id:
+                    return "stop_cancel"
+                if attempt == attempts:
+                    _complete_error(url, str(exc))
+                else:
+                    scrape_status.message = f"Retrying ({attempt + 1}/{attempts}) {url}"
+                continue
+            try:
+                return _process_post_url(
+                    self.client, db, self.job, url, self.existing_posts, self.library_index,
+                )
+            finally:
+                db.close()
+        return "ok"
 
     def _reap(self, block: bool) -> None:
         if not self._futures:

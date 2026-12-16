@@ -51,6 +51,7 @@ class AppSettingsOut(BaseModel):
     scrape_skip_identical: bool = False
     local_import_storage: Literal["link", "copy"] = "link"
     never_auto_run_scrape: bool = False
+    scrape_auto_retry: bool = True
     scrape_concurrency: int = 2
     scrape_browser: Literal["auto", "obscura", "playwright"] = "auto"
     check_browser_updates_on_start: bool = True
@@ -97,6 +98,7 @@ class AppSettingsPatch(BaseModel):
     scrape_skip_identical: bool | None = None
     local_import_storage: Literal["link", "copy"] | None = None
     never_auto_run_scrape: bool | None = None
+    scrape_auto_retry: bool | None = None
     scrape_concurrency: int | None = None
     scrape_browser: Literal["auto", "obscura", "playwright"] | None = None
     check_browser_updates_on_start: bool | None = None

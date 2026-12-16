@@ -564,6 +564,18 @@ export default function AppSettingsPage() {
                       {t('Never auto-run scrape')}
                     </label>
                   </SettingsOption>
+                  {settings.never_auto_run_scrape && (
+                    <SettingsOption
+                      label={t('Auto-retry failed downloads')}
+                      hint={t('Allow up to three attempts per failed or unavailable file after you start a scrape.')}
+                    >
+                      <label className="settings-checkbox">
+                        <input type="checkbox" checked={settings.scrape_auto_retry ?? true}
+                          onChange={(event) => save({ scrape_auto_retry: event.target.checked })} />
+                        {t('Auto-retry failed downloads')}
+                      </label>
+                    </SettingsOption>
+                  )}
                   <SettingsOption
                     label={t('Local files')}
                     hint={t('Where a Local scrape stores files. Keep in the original folder links them in place. Copy into the app folder saves a copy under media/ and leaves the original. Default is the original folder. The Local scrape page has the same choice.')}

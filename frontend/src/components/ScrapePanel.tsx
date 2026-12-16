@@ -314,6 +314,11 @@ export default function ScrapePanel({ onFinished }: { onFinished: () => void }) 
       queryClient.setQueryData(['scrape-session'], next)
     },
   })
+  const scrapeSettingsMutation = useMutation({
+    mutationFn: patchAppSettings,
+    onSuccess: (next) => queryClient.setQueryData(['app-settings'], next),
+    onError: () => setError(t('Failed to save settings')),
+  })
 
   const selectSource = (sourceId: string) => {
     if (sourceId === 'local') {
@@ -1240,14 +1245,10 @@ export default function ScrapePanel({ onFinished }: { onFinished: () => void }) 
                 onRetry={(which, skipReason) => void retryList(panel, which, skipReason)}
                 onRunQueue={() => void runQueue(panel)}
                 neverAutoRun={appSettings?.never_auto_run_scrape ?? false}
-                onNeverAutoRunChange={(value) => {
-                  queryClient.setQueryData(['app-settings'], (prev: typeof appSettings) =>
-                    prev ? { ...prev, never_auto_run_scrape: value } : prev,
-                  )
-                  patchAppSettings({ never_auto_run_scrape: value }).then((next) => {
-                    queryClient.setQueryData(['app-settings'], next)
-                  })
-                }}
+                autoRetry={appSettings?.scrape_auto_retry ?? true}
+                scrapeSettingsPending={!appSettings || scrapeSettingsMutation.isPending}
+                onNeverAutoRunChange={(value) => scrapeSettingsMutation.mutate({ never_auto_run_scrape: value })}
+                onAutoRetryChange={(value) => scrapeSettingsMutation.mutate({ scrape_auto_retry: value })}
                 onOpenLibraryMedia={setLibraryMediaId}
               />
             )

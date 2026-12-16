@@ -173,6 +173,9 @@ interface Props {
   onRunQueue: () => void
   neverAutoRun: boolean
   onNeverAutoRunChange: (value: boolean) => void
+  autoRetry: boolean
+  onAutoRetryChange: (value: boolean) => void
+  scrapeSettingsPending: boolean
   onOpenLibraryMedia?: (mediaId: number) => void
 }
 
@@ -196,6 +199,9 @@ export default function ScrapeSourcePanel({
   onRunQueue,
   neverAutoRun,
   onNeverAutoRunChange,
+  autoRetry,
+  onAutoRetryChange,
+  scrapeSettingsPending,
   onOpenLibraryMedia,
 }: Props) {
   const [skippedOpen, setSkippedOpen] = useState(false)
@@ -308,10 +314,18 @@ export default function ScrapeSourcePanel({
           <input
             type="checkbox"
             checked={neverAutoRun}
+            disabled={scrapeSettingsPending}
             onChange={(e) => onNeverAutoRunChange(e.target.checked)}
           />{' '}
           {t('Never auto-run scrape')}
         </label>
+        {neverAutoRun && (
+          <label className="scrape-never-auto-run" title={t('Allow up to three attempts per failed or unavailable file after you start a scrape.')}>
+            <input type="checkbox" checked={autoRetry} disabled={scrapeSettingsPending}
+              onChange={(event) => onAutoRetryChange(event.target.checked)} />
+            {t('Auto-retry failed downloads')}
+          </label>
+        )}
       </div>
 
       {hasActivity ? (

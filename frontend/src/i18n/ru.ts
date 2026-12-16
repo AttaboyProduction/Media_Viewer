@@ -122,6 +122,9 @@ export const RU_TRANSLATIONS: Record<string, string> = {
     'Пока скрыта, загрузка выключена: нет «Перезагрузить теги» или «Обновить теги» в деталях файла, а браузеры загрузки не проверяются и не обновляются при запуске.',
   'Hide Scrape page in navigation (default)': 'Скрыть страницу загрузки в навигации (по умолчанию)',
   'Never auto-run scrape': 'Не запускать загрузку автоматически',
+  'Auto-retry failed downloads': 'Автоматически повторять неудачные загрузки',
+  'Allow up to three attempts per failed or unavailable file after you start a scrape.':
+    'До трёх попыток для каждого недоступного файла или файла с ошибкой после запуска загрузки.',
   'Extension downloads wait in Queue to scrape until you press Run scrape. Turn this off to start downloading as soon as a link arrives.':
     'Загрузки расширения ждут в очереди до нажатия «Запустить загрузку». Выключите, чтобы скачивание начиналось сразу по приходу ссылки.',
   'Local files': 'Локальные файлы',
