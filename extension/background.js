@@ -26,6 +26,8 @@ let jobRevision = 0;
 let configRequest;
 // Cleaned post/file URLs that already have a library row.
 const savedPostUrls = new Set();
+const tabSavedChecks = new Map();
+const TAB_SAVED_CHECK_MS = 30_000;
 let watchTimer = 0;
 const bitmapCache = new Map();
 // Origins just granted this session — getAll() can lag and leave F/P uninjected.
@@ -153,6 +155,23 @@ async function refreshSavedPosts(urls) {
     else savedPostUrls.delete(url);
   }
   return true;
+}
+
+function refreshSavedPostForTab(url) {
+  const check = tabSavedChecks.get(url);
+  if (check?.pending || (check && Date.now() - check.checkedAt < TAB_SAVED_CHECK_MS)) {
+    return check.pending;
+  }
+  const entry = {
+    pending: refreshSavedPosts([url]).finally(() => {
+      entry.checkedAt = Date.now();
+      entry.pending = null;
+    }),
+  };
+  tabSavedChecks.delete(url);
+  tabSavedChecks.set(url, entry);
+  if (tabSavedChecks.size > 500) tabSavedChecks.delete(tabSavedChecks.keys().next().value);
+  return entry.pending;
 }
 
 const queuedPostUrls = new Set();
@@ -489,7 +508,7 @@ async function paintTab(tabId, url, options = {}) {
     if (options.refresh !== false) {
       await ensureSitesForUrl(url);
       const key = pageKey(url);
-      if (key) await refreshSavedPosts([key]);
+      if (key) await refreshSavedPostForTab(key);
     }
     const imageData = await iconImageData(url);
     if (imageData) await chrome.action.setIcon({ tabId, imageData });
