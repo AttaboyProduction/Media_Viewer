@@ -483,6 +483,7 @@ export function mergeDuplicates(payload: {
   keep_id: number
   merge_ids: number[]
   rating_from_id?: number | null
+  kind?: 'identical' | 'similar'
 }) {
   return request<MediaItem>('/media/duplicates/merge', {
     method: 'POST',

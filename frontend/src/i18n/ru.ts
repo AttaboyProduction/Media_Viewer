@@ -353,6 +353,8 @@ export const RU_TRANSLATIONS: Record<string, string> = {
   'Merge into selected': 'Объединить в выбранный',
   'Merging…': 'Объединение…',
   'Auto-resolve (keep larger)': 'Автоматически (оставить больший)',
+  'Merge into this file': 'Объединить в этот файл',
+  'Keep the selected file, merge the group’s tags and source links into it, and discard the other files?': 'Оставить выбранный файл, объединить в нём теги и ссылки группы, а остальные файлы скрыть?',
   'Keep the largest file, merge the group’s tags and source links into it, and discard the other files?': 'Оставить самый большой файл, объединить в нём теги и ссылки группы, а остальные файлы скрыть?',
   'Rating to keep': 'Какую оценку сохранить',
   'Merge failed': 'Не удалось объединить',

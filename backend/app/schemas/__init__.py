@@ -398,6 +398,7 @@ class DuplicateMergeRequest(BaseModel):
     keep_id: int
     merge_ids: list[int] = Field(min_length=1, max_length=50)
     rating_from_id: int | None = None
+    kind: Literal["identical", "similar"] = "identical"
 
 
 class DuplicateKeepRequest(BaseModel):

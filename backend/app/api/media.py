@@ -432,7 +432,9 @@ def post_duplicate_merge(
     payload: DuplicateMergeRequest, db: Session = Depends(get_db)
 ) -> MediaSummary:
     try:
-        media = merge_identical(db, payload.keep_id, payload.merge_ids, payload.rating_from_id)
+        media = merge_identical(
+            db, payload.keep_id, payload.merge_ids, payload.rating_from_id, kind=payload.kind
+        )
         db.commit()
         return build_media_summary(db, media, display_tag_aliases=get_display_tag_aliases())
     except ValueError as exc:

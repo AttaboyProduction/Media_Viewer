@@ -362,7 +362,7 @@ Base URL: `http://127.0.0.1:8000/api`
 | PATCH | `/media/{id}/discard` | Soft hide/restore |
 | PUT | `/media/{id}/rating` | Set half-star rating (0.5–5) |
 | GET | `/media/duplicates` | Identical and similar groups for review |
-| POST | `/media/duplicates/merge` | Merge identical files into one (union tags/URLs, pick rating, discard the rest) |
+| POST | `/media/duplicates/merge` | Merge identical or similar files into the selected file. Tags and URLs are combined, and the other files are discarded. Similar groups require confirmation in the review UI. |
 | POST | `/media/duplicates/keep` | Unlink `keep_ids` and discard the other ids in `scope_ids` |
 | GET | `/media/{id}/duplicate-group` | Related files for the media detail panel |
 | POST | `/media/{id}/related` | Mark local database ids as identical or similar to this file |

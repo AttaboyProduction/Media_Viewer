@@ -243,7 +243,8 @@ def _copy_tags(db: Session, source: MediaItem, keep: MediaItem) -> None:
 
 
 def merge_identical(
-    db: Session, keep_id: int, merge_ids: list[int], rating_from_id: int | None
+    db: Session, keep_id: int, merge_ids: list[int], rating_from_id: int | None,
+    *, kind: str = "identical",
 ) -> MediaItem:
     keep = db.query(MediaItem).filter(MediaItem.id == keep_id).first()
     if keep is None or keep.is_discarded:
@@ -254,11 +255,19 @@ def merge_identical(
         if primary_id == keep.id
         else db.query(MediaItem).filter(MediaItem.id == primary_id).first()
     )
-    if primary is None:
-        raise ValueError("Keep media is not in an identical group")
-    allowed = _identical_member_ids(db, primary)
+    if primary is None or primary.is_discarded:
+        raise ValueError("Keep media is not in a duplicate group")
+    if kind == "similar":
+        group = group_for_media(db, keep_id)
+        visible_ids = {item.id for item in group.items} if group else set()
+        allowed = {primary.id} | {
+            child.id for child in _children(db, primary.id)
+            if child.id in visible_ids and _ensure_kind(child, primary) == "similar"
+        }
+    else:
+        allowed = _identical_member_ids(db, primary)
     if keep_id not in allowed:
-        raise ValueError("Keep media is not identical to the group")
+        raise ValueError(f"Keep media is not in the {kind} group")
     sources = [
         item
         for item in db.query(MediaItem).filter(MediaItem.id.in_(merge_ids)).all()
@@ -268,7 +277,7 @@ def merge_identical(
         raise ValueError("Nothing to merge")
     for source in sources:
         if source.id not in allowed:
-            raise ValueError(f"Media {source.id} is not identical to the group")
+            raise ValueError(f"Media {source.id} is not in the {kind} group")
 
     for source in sources:
         _copy_tags(db, source, keep)
@@ -299,7 +308,18 @@ def merge_identical(
         else:
             dest.score = source_rating.score
 
-    if keep.id != primary.id:
+    if kind == "similar" and keep.id != primary.id:
+        keep.duplicate_of_id = None
+        keep.duplicate_kind = None
+        db.flush()
+        if primary.is_discarded:
+            remaining = _children(db, primary.id)
+            replacement = next(
+                (child for child in remaining if _ensure_kind(child, primary) == "identical"),
+                keep,
+            )
+            _retarget_children(db, primary.id, replacement.id)
+    elif keep.id != primary.id:
         _retarget_children(db, primary.id, keep.id)
 
     db.flush()

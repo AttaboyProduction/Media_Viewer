@@ -23,7 +23,7 @@ from backend.app.services.duplicate_service import (
     merge_identical,
     resolve_duplicate,
 )
-from backend.app.services.media_service import build_media_summary
+from backend.app.services.media_service import build_media_summary, list_media_source_urls
 from backend.app.services.media_group_service import create_group
 from backend.app.services.hash_service import classify_distance, classify_video_hash, find_earlier_phash_match
 
@@ -133,6 +133,25 @@ class GroupListTests(DuplicateHarness):
 
 
 class MergeTests(DuplicateHarness):
+    def test_merge_similar_into_selected_keeps_identical_matches_separate(self):
+        primary = self._add("p")
+        selected = self._add("s", duplicate_of=primary, kind="similar")
+        identical = self._add("i", duplicate_of=primary, kind="identical")
+        other_identical = self._add("j", duplicate_of=primary, kind="identical")
+
+        with self.assertRaises(ValueError):
+            merge_identical(self.db, selected.id, [primary.id, identical.id], None, kind="similar")
+
+        result = merge_identical(self.db, selected.id, [primary.id], None, kind="similar")
+        self.assertEqual(result.id, selected.id)
+        self.assertFalse(result.is_discarded)
+        self.assertIsNone(result.duplicate_of_id)
+        self.assertTrue(primary.is_discarded)
+        self.assertIn(primary.source_url, list_media_source_urls(result))
+        self.db.commit()
+        review = list_duplicates(db=self.db)
+        self.assertEqual([item.id for item in review.identical[0].items], [identical.id, other_identical.id])
+
     def test_merge_unions_tags_urls_and_chosen_rating(self):
         keep = self._add("keep", size=200)
         other = self._add(

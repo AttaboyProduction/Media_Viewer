@@ -113,6 +113,7 @@ export default function DuplicateGroupCard({
       keep_id: number
       merge_ids: number[]
       rating_from_id: number | null
+      kind: 'identical' | 'similar'
     }) => mergeDuplicates(payload),
     onSuccess: invalidate,
   })
@@ -131,7 +132,7 @@ export default function DuplicateGroupCard({
   })
 
   const busy = resolve.isPending || merge.isPending || keep.isPending || makeGroup.isPending
-  const canMerge = kind === 'identical' && group.items.length >= 2
+  const canMerge = group.items.length >= 2
   const canGroup =
     kind === 'similar' &&
     group.items.filter((item) => !item.is_discarded).length >= 2
@@ -141,7 +142,19 @@ export default function DuplicateGroupCard({
       keep_id: targetId,
       merge_ids: group.items.filter((item) => item.id !== targetId).map((item) => item.id),
       rating_from_id: ratingFrom === '' ? null : ratingFrom,
+      kind,
     })
+  }
+
+  const mergeSelected = async () => {
+    if (kind === 'identical' || await confirm({
+      title: t('Merge into selected'),
+      message: t('Keep the selected file, merge the group’s tags and source links into it, and discard the other files?'),
+      confirmLabel: t('Merge into selected'),
+      danger: true,
+    })) {
+      mergeInto(keepId)
+    }
   }
 
   const autoResolveLarger = async () => {
@@ -170,7 +183,7 @@ export default function DuplicateGroupCard({
                     checked={keepId === item.id}
                     onChange={() => setKeepId(item.id)}
                   />
-                  {t('Keep this')}
+                  {kind === 'similar' ? t('Merge into this file') : t('Keep this')}
                 </label>
               )}
               {pickingKeep && (
@@ -227,7 +240,7 @@ export default function DuplicateGroupCard({
               </select>
             </label>
         )}
-        {canMerge && wizard && (
+        {canMerge && wizard && kind === 'identical' && (
           <button
             type="button"
             className="btn btn-primary"
@@ -242,9 +255,9 @@ export default function DuplicateGroupCard({
             type="button"
             className="btn btn-primary"
             disabled={busy || group.items.every((item) => item.id === keepId)}
-            onClick={() => mergeInto(keepId)}
+            onClick={mergeSelected}
           >
-            {merge.isPending && !wizard ? t('Merging…') : t('Merge into selected')}
+            {merge.isPending && (!wizard || kind === 'similar') ? t('Merging…') : t('Merge into selected')}
           </button>
         )}
         <button
