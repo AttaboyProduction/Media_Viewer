@@ -357,7 +357,7 @@ export function clearRecentScrapedMedia() {
 }
 
 export type ScrapeListName = 'queue' | 'skipped' | 'errors' | 'cancelled'
-export type ScrapeRetryWhich = 'skipped' | 'errors'
+export type ScrapeRetryWhich = 'skipped' | 'errors' | 'cancelled'
 
 /** Clear one source panel's lists (`source`), or every panel when omitted.
  * `which` clears only that list; omitted clears Queue, Skipped, Errors, and Cancelled.

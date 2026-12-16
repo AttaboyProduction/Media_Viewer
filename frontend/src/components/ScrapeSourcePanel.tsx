@@ -354,6 +354,13 @@ export default function ScrapeSourcePanel({
                   : tf('Empty {source} Cancelled', { source: panel.label })
               }
               onClear={() => onClearList('cancelled')}
+              retryDisabled={anyRunning}
+              retryTitle={
+                anyRunning
+                  ? tf('Wait for the running {job} job, or press Stop', { job: runningLabel ?? '' })
+                  : t('Try the cancelled files again.')
+              }
+              onRetry={() => onRetry('cancelled')}
             >
               <ul className={queueListClass(cancelledUrls.length)}>
                 {cancelledUrls.map((url) => (

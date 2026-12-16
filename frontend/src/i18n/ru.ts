@@ -578,6 +578,7 @@ export const RU_TRANSLATIONS: Record<string, string> = {
   'Skipped': 'Пропущено',
   'Errors': 'Ошибки',
   'Cancelled': 'Отменено',
+  'Try the cancelled files again.': 'Повторить попытку для отменённых файлов.',
   'Clear {source} {list}{reason}?': 'Очистить {source} — {list}{reason}?',
   'Clear {source} queues?': 'Очистить очереди {source}?',
   "Remove only {source}'s Skipped files marked \"{reason}\"? Other skip reasons and lists stay.":

@@ -655,7 +655,7 @@ export default function ScrapePanel({ onFinished }: { onFinished: () => void }) 
 
   const retryList = async (
     panel: ScrapeSourcePanelData,
-    which?: 'skipped' | 'errors',
+    which?: 'skipped' | 'errors' | 'cancelled',
     skipReason?: string,
   ) => {
     setError(null)

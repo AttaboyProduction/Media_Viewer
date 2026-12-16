@@ -34,6 +34,35 @@ def _job(urls: list[str]) -> ScrapeJob:
 
 
 class ScrapeLeftoverIdentityTests(unittest.TestCase):
+    def test_cancelled_retry_only_uses_cancelled_urls(self) -> None:
+        status = pipeline.ScrapeStatus()
+        status.source_key = "site_a"
+        cancelled = "https://gallery.test/post/7"
+        status.cancelled_urls = [cancelled, cancelled]
+        status.skipped_items = [SkippedItem(url="https://gallery.test/post/8", reason="unavailable")]
+        status.errors = ["https://gallery.test/post/9: failed"]
+        self.assertEqual(scrape_panels.retry_targets(status, "site_a", which="cancelled"), [cancelled])
+        self.assertNotIn(cancelled, scrape_panels.retry_targets(status, "site_a"))
+
+    def test_unavailable_posts_use_the_same_attempt_budget_as_errors(self) -> None:
+        url = "https://rule34.xyz/post/123"
+        for attempts in (1, 3):
+            with (
+                self.subTest(attempts=attempts),
+                patch.object(pipeline, "_download_error_attempts", return_value=attempts),
+                patch.object(pipeline, "_cancelled", return_value=False),
+                patch.object(pipeline, "_browser_allowed", return_value=True),
+                patch.object(pipeline, "extract_post_id", return_value="123"),
+                patch.object(pipeline, "scrape_post_from_api", return_value=None),
+                patch.object(pipeline, "scrape_post", return_value=None) as scrape,
+                patch.object(pipeline, "_complete_skip") as skip,
+            ):
+                client = MagicMock()
+                self.assertEqual(pipeline._process_post_url(client, MagicMock(), _job([url]), url, {}, {}), "ok")
+                self.assertEqual(scrape.call_count, attempts)
+                self.assertEqual(client.new_page.return_value.close.call_count + client.shared_page.return_value.close.call_count, attempts)
+                skip.assert_called_once_with(url, "unavailable")
+
     def test_gelbooru_view_urls_differ_by_post_id(self) -> None:
         site = {
             "id": "rule34_xxx",

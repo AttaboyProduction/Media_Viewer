@@ -648,9 +648,7 @@ def _reopen_skipped_or_error(url: str) -> None:
     in_errors = err_row is not None or any(
         item == url or item.startswith(prefix) for item in scrape_status.errors
     )
-    if row is not None and row.reason == "cancelled" and not in_errors:
-        return
-    if row is None and not in_errors:
+    if row is None and not in_errors and url not in scrape_status.cancelled_urls:
         return
     scrape_status.processed_urls.discard(url)
     scrape_status.processed = max(0, scrape_status.processed - 1)
@@ -750,6 +748,8 @@ def _complete_skip_locked(
     if reason == "error":
         _complete_error_locked(url, detail)
         return
+    if reason != "cancelled" and url in scrape_status.cancelled_urls:
+        _drop_skipped(url)
     if _is_retry(url) and reason not in RETRY_REASONS:
         _drop_skipped(url)
         _drop_errors(url)
@@ -863,6 +863,8 @@ def _complete_error_locked(url: str, detail: str = "") -> None:
 def _record_error_locked(url: str, detail: str = "") -> None:
     line = f"{url}: {detail}" if url else (detail or "error")
     if url:
+        if url in scrape_status.cancelled_urls:
+            _drop_skipped(url)
         for row in scrape_status.error_items:
             if row.url == url:
                 row.reason = "error"
@@ -1035,6 +1037,8 @@ def _process_post_url(
     attempts = _download_error_attempts()
     last_detail = ""
     for attempt in range(1, attempts + 1):
+        if _cancelled() or scrape_status.job_id != owner:
+            return "stop_cancel"
         page = None
         try:
             # Direct post URLs: JSON API + CDN first (no browser). Browser is HTML fallback.
@@ -1062,6 +1066,11 @@ def _process_post_url(
             if scrape_status.job_id != owner:
                 return "stop_cancel"
             if post is None:
+                if _cancelled():
+                    return "stop_cancel"
+                if attempt < attempts:
+                    scrape_status.message = f"Retrying ({attempt + 1}/{attempts}) {post_url}"
+                    continue
                 _complete_skip(post_url, "unavailable")
                 return "ok"
 
@@ -1112,7 +1121,9 @@ def _process_post_url(
             if scrape_status.job_id != owner:
                 return "stop_cancel"
             last_detail = str(exc)
-            if attempt < attempts and not _cancelled():
+            if _cancelled():
+                return "stop_cancel"
+            if attempt < attempts:
                 scrape_status.message = f"Retrying ({attempt + 1}/{attempts}) {post_url}"
                 scrape_status.current_url = post_url
                 continue
@@ -1528,12 +1539,19 @@ def _run_remote_downloads(job_id: int) -> None:
                 result = save_remote_file(url, page_url_for(url))
             except Exception as exc:  # noqa: BLE001 — one bad file should not drop the rest
                 last_detail = str(exc)
-                if attempt < attempts and not _cancelled():
+                if _cancelled() or scrape_status.job_id != job_id:
+                    return "stop"
+                if attempt < attempts:
                     continue
                 _complete_error(url, last_detail)
                 return "ok"
             if scrape_status.job_id != job_id:
                 return "stop"
+            if getattr(result, "skipped_reason", None) == "unavailable":
+                if _cancelled():
+                    return "stop"
+                if attempt < attempts:
+                    continue
             _finish_remote_download(url, result)
             return "ok"
         _complete_error(url, last_detail or "download failed")

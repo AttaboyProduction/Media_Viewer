@@ -675,9 +675,9 @@ def post_retry_skipped(
     which: str | None = None,
     skip_reason: str | None = None,
 ) -> ScrapeStatusOut:
-    """Run this panel's Skipped and/or Errors files. Queue and Cancelled stay.
+    """Run this panel's Skipped, Errors, or Cancelled files.
 
-    ``which`` is ``skipped``, ``errors``, or omitted for both.
+    Omit ``which`` to run Skipped and Errors together.
     ``skip_reason`` limits a Skipped retry to one reason group.
     """
     key = (source or "").strip()
@@ -685,9 +685,9 @@ def post_retry_skipped(
         raise HTTPException(status_code=400, detail="source is required.")
     kind = (which or "").strip() or None
     reason = (skip_reason or "").strip() or None
-    if kind not in (None, "skipped", "errors"):
-        raise HTTPException(status_code=400, detail="which must be skipped or errors.")
-    if reason and kind == "errors":
+    if kind not in (None, "skipped", "errors", "cancelled"):
+        raise HTTPException(status_code=400, detail="which must be skipped, errors, or cancelled.")
+    if reason and kind not in (None, "skipped"):
         raise HTTPException(
             status_code=400,
             detail="skip_reason applies only when which is skipped or omitted.",
@@ -704,7 +704,7 @@ def post_retry_skipped(
             scrape_status, key, which=kind, skip_reason=reason
         )
         if not urls:
-            raise HTTPException(status_code=400, detail="Nothing skipped or failed to retry.")
+            raise HTTPException(status_code=400, detail="Nothing to retry in this queue.")
         local = key == scrape_panels.SOURCE_LOCAL
         if local:
             from backend.app.services.local_import import run_local_import

@@ -318,7 +318,7 @@ def retry_targets(
     """URLs to retry for one panel.
 
     ``which`` is ``skipped`` (non-cancelled skips only), ``errors`` (Errors queue),
-    or omitted for both. Cancelled and Queue to scrape stay out.
+    or omitted for both. Explicit ``cancelled`` retries just the Cancelled queue.
     ``skip_reason`` limits the Skipped list to one reason when ``which`` is skipped or omitted.
     """
     key = (key or "").strip()
@@ -326,6 +326,9 @@ def retry_targets(
         return []
     want_skipped = which in (None, "skipped")
     want_errors = which in (None, "errors")
+    if which == "cancelled":
+        rows = status.cancelled_urls if key == status.source_key else (_archive.get(key) or {}).get("cancelled_urls", [])
+        return list(dict.fromkeys(rows))
     reason_filter = (skip_reason or "").strip() or None
     if key == status.source_key:
         items = status.skipped_items if want_skipped else []
