@@ -10,20 +10,7 @@
   }
 
   function isBusy(status) {
-    if (!status || typeof status !== "object") return false;
-    if (status.running) return true;
-    const total = num(status.total);
-    const processed = num(status.processed);
-    return total > 0 && processed < total;
-  }
-
-  function isWatchDone(status) {
-    if (!status || typeof status !== "object") return true;
-    if (status.running) return false;
-    const total = num(status.total);
-    const processed = num(status.processed);
-    if (total <= 0) return true;
-    return processed >= total;
+    return status?.running === true;
   }
 
   function progressRatio(status) {
@@ -147,7 +134,6 @@
     DOT_SAVED,
     DOT_QUEUED,
     isBusy,
-    isWatchDone,
     progressRatio,
     shouldShowProgress,
     outcomeCounts,

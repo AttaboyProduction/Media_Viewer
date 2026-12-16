@@ -1,7 +1,6 @@
 // node extension/iconProgress.selftest.js
 const {
   isBusy,
-  isWatchDone,
   progressRatio,
   outcomeCounts,
   tooltipFor,
@@ -12,6 +11,7 @@ const {
   DOT_SAVED,
   DOT_QUEUED,
   BUSY_POLL_MS,
+  IDLE_POLL_MS,
   DEFAULT_TITLE,
 } = require("./iconProgress.js");
 
@@ -20,13 +20,12 @@ function assert(cond, msg) {
 }
 
 assert(BUSY_POLL_MS === 5000, "busy poll is 5s");
-assert(!isBusy(null) && isWatchDone(null), "null status is idle");
+assert(IDLE_POLL_MS === 30000, "idle popup poll is 30s");
+assert(!isBusy(null), "null status is idle");
 assert(isBusy({ running: true, total: 0, processed: 0 }), "running is busy");
-assert(isBusy({ running: false, total: 10, processed: 3 }), "unfinished queue is busy");
+assert(!isBusy({ running: false, total: 10, processed: 3 }), "unfinished queue is idle until a job runs");
 assert(!isBusy({ running: false, total: 10, processed: 10 }), "finished is not busy");
-assert(isWatchDone({ running: false, total: 10, processed: 10 }), "finished ends watch");
-assert(isWatchDone({ running: false, total: 0, processed: 0 }), "empty idle ends watch");
-assert(!isWatchDone({ running: true, total: 1, processed: 1 }), "running never done");
+assert(isBusy({ running: true, total: 1, processed: 1 }), "keep watching while the job finishes");
 assert(progressRatio({ total: 10, processed: 5 }) === 0.5, "half ratio");
 assert(progressRatio({ total: 0, processed: 0 }) === null, "no bar without total");
 assert(tooltipFor({ running: true, total: 10, processed: 3, downloaded: 2, skipped: 1 }).includes("3/10"), "tooltip fraction");
@@ -55,8 +54,8 @@ assert(
 assert(tooltipFor({ running: false, total: 0, processed: 0 }) === DEFAULT_TITLE, "idle tooltip");
 const mixed = {
   running: false,
-  total: 5,
-  processed: 5,
+  total: 6,
+  processed: 6,
   downloaded: 0,
   skipped: 5,
   cancelled_urls: ["a", "b", "c", "d"],
@@ -66,6 +65,7 @@ const mixed = {
     { url: "c", reason: "cancelled" },
     { url: "d", reason: "cancelled" },
     { url: "e", reason: "error" },
+    { url: "f", reason: "duplicate" },
   ],
 };
 assert(outcomeCounts(mixed).skipped === 1 && outcomeCounts(mixed).cancelled === 4, "cancelled is not inside skipped");

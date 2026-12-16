@@ -7,6 +7,7 @@ const MENU_FILE = "scrap-download-file";
 const MENU_RAW = "scrap-download-raw";
 const ALARM_IDLE = "scrap-idle-watch";
 const ALARM_SITES = "scrap-sites-sync";
+const SITES_SYNC_MS = 5 * 60_000;
 const SITE_UNSUPPORTED = "Site is not supported";
 const ICONS = {
   on: { 16: "icons/green16.png", 32: "icons/green32.png", 48: "icons/green48.png" },
@@ -15,14 +16,17 @@ const ICONS = {
 
 let sites = [];
 let scrapeEnabled = false;
-let online = false;
+let online = null;
 let menuGen = 0;
-let watching = false;
 let lastJob = null;
+let statusRequest;
+let statusCheckedAt = 0;
+let lastStatusResult;
+let jobRevision = 0;
+let configRequest;
 // Cleaned post/file URLs that already have a library row.
 const savedPostUrls = new Set();
 let watchTimer = 0;
-let idleTimer = 0;
 const bitmapCache = new Map();
 // Origins just granted this session — getAll() can lag and leave F/P uninjected.
 let pendingHotkeyOrigins = [];
@@ -45,9 +49,7 @@ async function api(path, options = {}) {
     } catch {
       data = null;
     }
-    if (setOnline(path === "/health" ? response.ok : true) && online) {
-      scheduleIdlePoll();
-    }
+    setOnline(true);
     return { ok: response.ok, status: response.status, data };
   } catch (err) {
     // A slow app should not look offline, and the popup must not wait forever.
@@ -70,13 +72,9 @@ function applyChromeBadge() {
 }
 
 function setOnline(value) {
-  if (online === value) {
-    applyChromeBadge();
-    return false;
-  }
+  if (online === value) return;
   online = value;
   applyChromeBadge();
-  return true;
 }
 
 async function loadBitmap(path) {
@@ -145,14 +143,16 @@ async function refreshSavedPosts(urls) {
   const res = await api("/extension/saved", {
     method: "POST",
     body: JSON.stringify({ urls: unique.slice(0, 500) }),
+    timeoutMs: 2000,
   });
-  if (!res.ok || !res.data || !Array.isArray(res.data.saved)) return;
+  if (!res.ok || !res.data || !Array.isArray(res.data.saved)) return false;
   const saved = new Set(res.data.saved);
   for (const url of unique) {
     const hit = [...saved].some((item) => ScrapShared.pageKeysMatch(item, url)) || saved.has(url);
     if (hit) savedPostUrls.add(url);
     else savedPostUrls.delete(url);
   }
+  return true;
 }
 
 const queuedPostUrls = new Set();
@@ -175,9 +175,10 @@ function persistQueuedPosts() {
   chrome.storage.local.set({ queuedPosts: [...queuedPostUrls] }).catch(() => {});
 }
 
-function markQueued(urls, pageUrl) {
+async function markQueued(urls, pageUrl) {
   const list = (urls || []).filter(Boolean);
   if (!list.length) return;
+  await loadQueuedPosts();
   let changed = false;
   const keys = [];
   const page = pageKey(pageUrl);
@@ -192,7 +193,7 @@ function markQueued(urls, pageUrl) {
     changed = true;
   }
   if (changed) persistQueuedPosts();
-  paintAllTabs().catch(() => {});
+  paintAllTabs({ refreshSaved: false }).catch(() => {});
 }
 
 function queuedUrlsFrom(result, fallback) {
@@ -219,31 +220,26 @@ function waitingHasPage(waiting, pageUrl) {
   return false;
 }
 
-async function settleQueuedPosts() {
-  await loadQueuedPosts();
-  if (queuedPostUrls.size) await refreshSavedPosts([...queuedPostUrls]);
-  await readOfflineQueue();
+async function settleQueuedPosts(status, revision) {
+  if (!queuedPostUrls.size) return false;
+  const pending = [...queuedPostUrls];
+  if (!(await refreshSavedPosts(pending))) return false;
+  const stored = await chrome.storage.local.get({ offlineQueue: [], offlinePageUrls: {} });
+  if (revision !== jobRevision) return false;
   const waiting = new Set();
-  addWaitingUrls(waiting, offlineQueue);
-  for (const url of offlineQueue) {
-    const page = pageKey(url);
+  addWaitingUrls(waiting, stored.offlineQueue);
+  for (const url of stored.offlineQueue) {
+    const page = pageKey(stored.offlinePageUrls?.[queueIdentity(url)] || url);
     if (page) waiting.add(page);
   }
-  const status = await api("/scrape/status");
-  if (status.ok && status.data) {
-    addWaitingUrls(waiting, status.data.queue_urls);
-    if (status.data.current_url) {
-      waiting.add(libraryKey(status.data.current_url) || pageKey(status.data.current_url));
-    }
-    for (const panel of status.data.sources || []) {
-      addWaitingUrls(waiting, panel.queue_urls);
-      if (panel.current_url) {
-        waiting.add(libraryKey(panel.current_url) || pageKey(panel.current_url));
-      }
+  for (const panel of [status, ...(status.sources || [])]) {
+    addWaitingUrls(waiting, panel.queue_urls);
+    if (panel.current_url) {
+      waiting.add(libraryKey(panel.current_url) || pageKey(panel.current_url));
     }
   }
   let changed = false;
-  for (const url of [...queuedPostUrls]) {
+  for (const url of pending) {
     // Stay red until the file is fully in the library, or it left every queue
     // without downloading (cleared / cancelled / failed).
     if (setHasPage(savedPostUrls, url) || !waitingHasPage(waiting, url)) {
@@ -252,11 +248,12 @@ async function settleQueuedPosts() {
     }
   }
   if (changed) persistQueuedPosts();
+  return changed;
 }
 
 async function iconImageData(url) {
   await loadQueuedPosts();
-  const jobBusy = !!(lastJob && ScrapIconProgress.isBusy(lastJob));
+  const jobBusy = Boolean(lastStatusResult?.ok && ScrapIconProgress.isBusy(lastJob));
   const showProgress = !!(lastJob && ScrapIconProgress.shouldShowProgress(lastJob));
   const busy = jobBusy;
   const ratio = showProgress ? ScrapIconProgress.progressRatio(lastJob) : null;
@@ -282,50 +279,57 @@ async function applyTitle() {
   }
 }
 
-async function startWatch() {
-  watching = true;
-  applyChromeBadge();
-  await applyTitle();
-  await paintAllTabs();
-  await tickWatch();
-}
+function acceptJobStatus(result, { settle = false } = {}) {
+  const previousJob = lastJob;
+  const wasBusy = Boolean(lastStatusResult?.ok && ScrapIconProgress.isBusy(previousJob));
+  const previousTitle = ScrapIconProgress.tooltipFor(previousJob);
+  lastStatusResult = result;
+  statusCheckedAt = Date.now();
+  if (result.ok) lastJob = result.data;
+  const busy = result.ok && ScrapIconProgress.isBusy(lastJob);
 
-async function stopWatch() {
-  watching = false;
-  if (watchTimer) {
-    clearTimeout(watchTimer);
+  clearTimeout(watchTimer);
+  watchTimer = busy ? setTimeout(() => {
     watchTimer = 0;
-  }
-  applyChromeBadge();
-  await applyTitle();
-  await settleQueuedPosts();
-  await paintAllTabs();
+    readJobStatus().catch(() => {});
+  }, ScrapIconProgress.BUSY_POLL_MS) : 0;
+
+  const revision = jobRevision;
+  (async () => {
+    await loadQueuedPosts();
+    const finished = settle && result.ok && ScrapIconProgress.isBusy(previousJob) && !busy;
+    const changed = finished && revision === jobRevision
+      ? await settleQueuedPosts(result.data, revision)
+      : false;
+    if (changed || wasBusy !== busy || previousTitle !== ScrapIconProgress.tooltipFor(lastJob)) {
+      await applyTitle();
+      await paintAllTabs({ refreshSaved: result.ok });
+    }
+  })().catch(() => {});
 }
 
-function scheduleWatchTick() {
-  if (watchTimer) clearTimeout(watchTimer);
-  watchTimer = setTimeout(() => {
-    tickWatch().catch(() => scheduleWatchTick());
-  }, ScrapIconProgress.BUSY_POLL_MS);
+function readJobStatus() {
+  if (lastStatusResult && Date.now() - statusCheckedAt < ScrapIconProgress.BUSY_POLL_MS) {
+    return Promise.resolve(lastStatusResult);
+  }
+  if (statusRequest) return statusRequest;
+  const revision = jobRevision;
+  statusRequest = api("/scrape/status", { timeoutMs: 2000, cache: "no-store" })
+    .then((result) => {
+      // An enqueue or run response can arrive while a poll is in flight.
+      if (revision !== jobRevision) return lastStatusResult;
+      const snapshot = { ...result, ok: Boolean(result.ok && result.data) };
+      acceptJobStatus(snapshot, { settle: true });
+      return snapshot;
+    })
+    .finally(() => { statusRequest = null; });
+  return statusRequest;
 }
 
-async function tickWatch() {
-  const res = await api("/scrape/status");
-  if (!res.ok || !res.data) {
-    applyChromeBadge();
-    if (watching) scheduleWatchTick();
-    return;
-  }
-  lastJob = res.data;
-  if (ScrapIconProgress.isWatchDone(lastJob)) {
-    await stopWatch();
-    return;
-  }
-  watching = true;
-  applyChromeBadge();
-  await applyTitle();
-  await paintAllTabs();
-  scheduleWatchTick();
+function noteJobStatus(status) {
+  if (!status || typeof status !== "object") return;
+  jobRevision++;
+  acceptJobStatus({ ok: true, status: 200, data: status });
 }
 
 let offlineQueue = [];
@@ -402,10 +406,10 @@ function heldOffline(res) {
 
 async function flushOfflineQueue() {
   if (flushingQueue) return;
-  await readOfflineQueue();
-  if (!offlineQueue.length) return;
   flushingQueue = true;
   try {
+    await readOfflineQueue();
+    if (!offlineQueue.length) return;
     const stored = await chrome.storage.local.get({ offlinePageUrls: {} });
     const pages =
       stored.offlinePageUrls && typeof stored.offlinePageUrls === "object"
@@ -426,7 +430,7 @@ async function flushOfflineQueue() {
       });
       if (res.ok) {
         await dropOffline(gallery);
-        if (res.data && res.data.status) noteJobStarted(res.data.status);
+        noteJobStatus(res.data?.status);
       }
     }
     for (const item of raw) {
@@ -436,7 +440,7 @@ async function flushOfflineQueue() {
       });
       if (res.ok) {
         await dropOffline([item.url]);
-        if (res.data && res.data.status) noteJobStarted(res.data.status);
+        noteJobStatus(res.data?.status);
       }
     }
   } finally {
@@ -444,43 +448,9 @@ async function flushOfflineQueue() {
   }
 }
 
-async function checkIdleForJob({ rescheduleIdle = true } = {}) {
-  try {
-    await flushOfflineQueue();
-    if (watching) return;
-    const res = await api("/scrape/status");
-    if (res.ok && res.data) {
-      lastJob = res.data;
-      await applyTitle();
-      await paintAllTabs();
-    }
-    if (lastJob && ScrapIconProgress.isBusy(lastJob)) {
-      await startWatch();
-    }
-  } finally {
-    if (rescheduleIdle) scheduleIdlePoll();
-  }
-}
-
-function scheduleIdlePoll() {
-  if (idleTimer) clearTimeout(idleTimer);
-  const wait = online || offlineQueue.length ? ScrapIconProgress.BUSY_POLL_MS : ScrapIconProgress.IDLE_POLL_MS;
-  idleTimer = setTimeout(async () => {
-    try {
-      if (!online) {
-        const health = await api("/health");
-        if (!health.ok) return;
-      }
-      await checkIdleForJob({ rescheduleIdle: false });
-    } finally {
-      scheduleIdlePoll();
-    }
-  }, wait);
-}
-
-function noteJobStarted(status) {
-  if (status && typeof status === "object") lastJob = status;
-  startWatch().catch((err) => console.warn("MediaViewer: watch", err));
+async function checkIdleForJob() {
+  if (!watchTimer) await readJobStatus();
+  if (online) await flushOfflineQueue();
 }
 
 function detailOf(res) {
@@ -498,12 +468,12 @@ function iconFor(url) {
 async function ensureSitesForUrl(url) {
   await loadConfig();
   if (url && !ScrapShared.siteFor(sites, url)) {
-    await pullConfig();
+    await pullConfig({ maxAge: 60_000 });
   }
 }
 
 async function requireSupportedPage(pageUrl) {
-  await pullConfig();
+  await pullConfig({ maxAge: 60_000 });
   const site = pageUrl ? ScrapShared.siteFor(sites, pageUrl) : null;
   if (!site) {
     const tab = await activeTab();
@@ -529,14 +499,14 @@ async function paintTab(tabId, url, options = {}) {
   }
 }
 
-async function paintAllTabs() {
+async function paintAllTabs({ refreshSaved = true } = {}) {
   let tabs = [];
   try {
     tabs = await chrome.tabs.query({});
   } catch {
     tabs = [];
   }
-  await refreshSavedPosts(tabs.map((tab) => pageKey(tab.url)));
+  if (refreshSaved) await refreshSavedPosts(tabs.map((tab) => pageKey(tab.url)));
   await Promise.all(tabs.map((tab) => paintTab(tab.id, tab.url, { refresh: false })));
   try {
     const imageData = await iconImageData("");
@@ -561,17 +531,29 @@ async function loadConfig() {
   return config || { sites: [], scrape_enabled: false };
 }
 
-// The popup asks every couple of seconds. Read the app's list then, instead of
-// keeping an empty copy from before the site adapter was installed.
-async function pullConfig() {
-  const res = await api("/extension/sites");
-  if (res.ok && res.data && Array.isArray(res.data.sites)) {
-    applyConfig(res.data);
-    chrome.storage.local.set({ config: res.data }).catch(() => {});
-    return true;
-  }
-  await loadConfig();
-  return false;
+function pullConfig({ force = false, maxAge = SITES_SYNC_MS } = {}) {
+  if (configRequest) return configRequest;
+  configRequest = (async () => {
+    if (!force) {
+      const { config, configCheck } = await chrome.storage.local.get(["config", "configCheck"]);
+      if (configCheck && Date.now() - configCheck.at < (configCheck.ok ? maxAge : 60_000)) {
+        applyConfig(config);
+        return configCheck.ok;
+      }
+    }
+    const res = await api("/extension/sites", { timeoutMs: 2000 });
+    const ok = res.ok && Array.isArray(res.data?.sites);
+    const configCheck = { at: Date.now(), ok };
+    if (ok) {
+      applyConfig(res.data);
+      await chrome.storage.local.set({ config: res.data, configCheck }).catch(() => {});
+    } else {
+      await loadConfig();
+      await chrome.storage.local.set({ configCheck }).catch(() => {});
+    }
+    return ok;
+  })().finally(() => { configRequest = null; });
+  return configRequest;
 }
 
 function createMenu(item) {
@@ -817,7 +799,7 @@ function rememberPendingOrigins(origins) {
 
 async function refreshConfig() {
   await loadPersistedHotkeyOrigins();
-  await pullConfig();
+  await pullConfig({ force: true });
   await setupMenu();
   await setupHotkeys();
   await paintAllTabs();
@@ -879,13 +861,13 @@ async function sendUrls(urls, pageUrl) {
   });
   if (res.ok && res.data) {
     await dropOffline(batch);
-    if (res.data.started || res.data.appended) noteJobStarted(res.data.status);
+    noteJobStatus(res.data.status);
     const out = { ok: true, scrapable: true, result: res.data };
-    markQueued(queuedUrlsFrom(out, batch), pageUrl || checkUrl);
+    await markQueued(queuedUrlsFrom(out, batch), pageUrl || checkUrl);
     return out;
   }
   if (heldOffline(res)) {
-    markQueued(batch, pageUrl || checkUrl);
+    await markQueued(batch, pageUrl || checkUrl);
     return { ok: true, scrapable: true, offline: true, result: { queued: batch } };
   }
   return { ok: false, scrapable: true, error: detailOf(res), result: { queued: batch } };
@@ -1014,13 +996,13 @@ async function saveRawFile(url, pageUrl) {
   });
   if (res.ok && res.data) {
     await dropOffline([url]);
-    if (res.data.started || res.data.appended) noteJobStarted(res.data.status);
+    noteJobStatus(res.data.status);
     const out = { ok: true, result: res.data };
-    markQueued(queuedUrlsFrom(out, [url]), page);
+    await markQueued(queuedUrlsFrom(out, [url]), page);
     return out;
   }
   if (heldOffline(res)) {
-    markQueued([url], page);
+    await markQueued([url], page);
     return { ok: true, offline: true, result: { queued: [url] } };
   }
   return { ok: false, error: detailOf(res), result: { queued: [url] } };
@@ -1042,7 +1024,7 @@ async function runScrape(message) {
     }),
   });
   if (res.ok && res.data) {
-    noteJobStarted(res.data.status);
+    noteJobStatus(res.data.status);
     return { ok: true, result: res.data };
   }
   return { ok: false, error: detailOf(res) };
@@ -1063,14 +1045,13 @@ function queueLabel(kind, sourceLabel) {
 }
 
 /** Library + which queues hold this post (for the popup on a supported media page). */
-async function mediaStatusForPage(pageUrl, scrapeData) {
+async function mediaStatusForPage(pageUrl, scrapeData, appReachable) {
   const empty = { saved: false, queues: [], text: "" };
   if (!pageUrl || !ScrapShared.scrapableUrl(sites, pageUrl)) return empty;
 
   await loadQueuedPosts();
-  await readOfflineQueue();
   const lookup = [pageKey(pageUrl), libraryKey(pageUrl), pageUrl].filter(Boolean);
-  if (lookup.length) await refreshSavedPosts(lookup);
+  if (appReachable && lookup.length) await refreshSavedPosts(lookup);
   const saved = setHasPage(savedPostUrls, pageUrl);
 
   const queues = [];
@@ -1135,30 +1116,20 @@ function siteLabelForPage(pageUrl) {
 }
 
 async function getStatus(pageUrl) {
-  const health = await api("/health");
-  if (health.ok) {
-    await pullConfig();
-    // Don't block the popup on flushing a stored queue. That request can sit
-    // until a scrape accepts the URLs, which left the popup on "Checking app…".
-    flushOfflineQueue().catch(() => {});
-  } else {
-    await loadConfig();
-  }
-  await readOfflineQueue();
-  const scrape = health.ok ? await api("/scrape/status") : { ok: false };
+  const [scrape] = await Promise.all([readJobStatus(), pullConfig(), readOfflineQueue()]);
+  const appReachable = Boolean(scrape.status || online);
   const site = pageUrl ? ScrapShared.siteFor(sites, pageUrl) : null;
   // Ask Chrome only for this tab's host — not CDN / wildcard siblings that kept Allow stuck.
   const pageOrigin = ScrapHotkeyPermission.originPatternFromUrl(pageUrl || "");
   const hotkeyOrigins = site && pageOrigin ? [pageOrigin] : [];
   const hotkeys = site ? await hotkeysAllowedForSite(site, pageUrl) : false;
   // Popup status line follows this page's source panel (site id or Unsupported).
-  const job =
-    scrape.ok && scrape.data
-      ? ScrapIconProgress.panelForPage(scrape.data, site ? site.id : "")
-      : null;
-  const mediaStatus = await mediaStatusForPage(pageUrl, scrape.ok ? scrape.data : null);
+  const job = lastJob ? ScrapIconProgress.panelForPage(lastJob, site ? site.id : "") : null;
+  const mediaStatus = await mediaStatusForPage(pageUrl, lastJob, Boolean(scrape.status));
   return {
-    online: health.ok,
+    online: appReachable,
+    running: scrape.ok && ScrapIconProgress.isBusy(lastJob),
+    page: describe(pageUrl),
     scrapeEnabled,
     sites: sites.map((s) => s.name),
     job,
@@ -1185,8 +1156,13 @@ function describe(url) {
   };
 }
 
-chrome.runtime.onInstalled.addListener(() => refreshConfig());
-chrome.runtime.onStartup.addListener(() => refreshConfig());
+async function initialize() {
+  await refreshConfig();
+  await readJobStatus();
+}
+
+chrome.runtime.onInstalled.addListener(() => initialize().catch(() => {}));
+chrome.runtime.onStartup.addListener(() => initialize().catch(() => {}));
 
 chrome.tabs.onUpdated.addListener(async (tabId, changeInfo, tab) => {
   if (!(changeInfo.url || changeInfo.status === "complete")) return;
@@ -1404,8 +1380,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
     runScrape: () => runScrape(message),
     refresh: async () => {
       await refreshConfig();
-      const tab = await activeTab();
-      return getStatus(tab && tab.url);
+      return { ok: true };
     },
   };
   const handler = handlers[message && message.type];
@@ -1419,7 +1394,7 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 chrome.alarms.onAlarm.addListener((alarm) => {
   if (alarm.name === ALARM_IDLE) checkIdleForJob().catch(() => {});
   if (alarm.name === ALARM_SITES) {
-    pullConfig()
+    pullConfig({ force: true })
       .then(async (ok) => {
         if (ok) {
           await setupMenu();
@@ -1430,13 +1405,14 @@ chrome.alarms.onAlarm.addListener((alarm) => {
   }
 });
 
-try {
-  chrome.alarms.create(ALARM_IDLE, { periodInMinutes: 1 });
-  chrome.alarms.create(ALARM_SITES, { periodInMinutes: 5 });
-} catch {
-  // alarms permission missing on a stale load.
+async function ensureAlarm(name, periodInMinutes) {
+  if (!(await chrome.alarms.get(name))) {
+    await chrome.alarms.create(name, { periodInMinutes });
+  }
 }
 
-scheduleIdlePoll();
-refreshConfig();
-checkIdleForJob().catch(() => {});
+if (chrome.alarms) {
+  ensureAlarm(ALARM_IDLE, 1).catch(() => {});
+  ensureAlarm(ALARM_SITES, 5).catch(() => {});
+}
+loadPersistedHotkeyOrigins().catch(() => {});

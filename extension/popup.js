@@ -97,6 +97,7 @@ function render(status) {
     return;
   }
   current = status;
+  page = status.page;
 
   $("appDot").className = `dot ${status.online ? (status.scrapeEnabled ? "ok" : "warn") : ""}`;
   $("appText").textContent = !status.online
@@ -232,7 +233,9 @@ async function note(result) {
     setHold("Extension didn't answer. Reload it from the extensions page.");
   }
   const tab = await activeTab();
-  render(await send({ type: "getStatus", url: (tab && tab.url) || "" }));
+  const status = await send({ type: "getStatus", url: (tab && tab.url) || "" });
+  render(status);
+  scheduleRefresh(status?.running);
   if (holdNotice) $("pageText").textContent = holdNotice;
 }
 
@@ -348,15 +351,27 @@ async function loadPageFiles(tab) {
 }
 
 let refreshing = false;
+let refreshTimer;
+
+function scheduleRefresh(running) {
+  clearTimeout(refreshTimer);
+  refreshTimer = setTimeout(
+    refreshAll,
+    running ? ScrapIconProgress.BUSY_POLL_MS : ScrapIconProgress.IDLE_POLL_MS,
+  );
+}
 
 async function refreshAll() {
   if (refreshing) return;
+  clearTimeout(refreshTimer);
   refreshing = true;
+  let running = false;
   try {
     const tab = await activeTab();
     const url = (tab && tab.url) || "";
-    page = await send({ type: "describePage", url });
-    render(await send({ type: "getStatus", url }));
+    const status = await send({ type: "getStatus", url });
+    running = Boolean(status?.running);
+    render(status);
     if (!(page && page.onSite) && tab && url && url !== listedUrl) {
       listedUrl = url;
       await loadPageFiles(tab);
@@ -364,8 +379,8 @@ async function refreshAll() {
     if (page && page.onSite) listedUrl = "";
   } finally {
     refreshing = false;
+    scheduleRefresh(running);
   }
 }
 
 refreshAll();
-setInterval(refreshAll, 2000);
