@@ -475,7 +475,9 @@ def _apply_visual_match(db: Session, media: MediaItem, phash: str | None) -> Non
         media.duplicate_kind = None
 
 
-def upsert_post(db: Session, post: PostData, stored: StoredFile) -> UpsertResult:
+def upsert_post(
+    db: Session, post: PostData, stored: StoredFile, *, keep_identical: bool = False
+) -> UpsertResult:
     relative_path = _relative_path(stored.path)
 
     exact = (
@@ -489,7 +491,7 @@ def upsert_post(db: Session, post: PostData, stored: StoredFile) -> UpsertResult
         db.flush()
         return _library_touch_result(db, exact, post, stored, match_kind="duplicate_hash")
 
-    if by_post is None:
+    if by_post is None and not keep_identical:
         skipped = _skip_identical_download(db, post, stored)
         if skipped is not None:
             return skipped

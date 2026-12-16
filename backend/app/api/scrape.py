@@ -295,6 +295,7 @@ def start_scrape_run(
     include_leftovers: bool = False,
     only_urls: list[str] | None = None,
     queue_only: bool = False,
+    keep_identical_urls: set[str] | None = None,
 ) -> ScrapeStatusOut:
     """Start a scrape job in the background (409 if one is running).
 
@@ -420,6 +421,8 @@ def start_scrape_run(
                 job = compile_scrape_job(payload)
             except ValueError as exc:
                 raise HTTPException(status_code=400, detail=str(exc)) from exc
+            if keep_identical_urls:
+                job.keep_identical_urls = keep_identical_urls
             if site:
                 # Park the previous source's numbers before this job touches them.
                 scrape_panels.activate(scrape_status, site["id"], site.get("name", ""))
@@ -674,6 +677,8 @@ def post_retry_skipped(
     source: str,
     which: str | None = None,
     skip_reason: str | None = None,
+    force_identical: bool = False,
+    url: str | None = None,
 ) -> ScrapeStatusOut:
     """Run this panel's Skipped, Errors, or Cancelled files.
 
@@ -692,6 +697,14 @@ def post_retry_skipped(
             status_code=400,
             detail="skip_reason applies only when which is skipped or omitted.",
         )
+    if force_identical and (
+        kind != "skipped"
+        or reason != "identical"
+        or key in (scrape_panels.SOURCE_LOCAL, scrape_panels.SOURCE_UNSUPPORTED)
+    ):
+        raise HTTPException(status_code=400, detail="Only identical site skips support Download anyway.")
+    if url is not None and not force_identical:
+        raise HTTPException(status_code=400, detail="A URL applies only to Download anyway.")
     local = False
     urls: list[str] = []
     with scrape_lock:
@@ -703,6 +716,8 @@ def post_retry_skipped(
         urls = scrape_panels.retry_targets(
             scrape_status, key, which=kind, skip_reason=reason
         )
+        if url is not None:
+            urls = [target for target in urls if target == url]
         if not urls:
             raise HTTPException(status_code=400, detail="Nothing to retry in this queue.")
         local = key == scrape_panels.SOURCE_LOCAL
@@ -725,6 +740,12 @@ def post_retry_skipped(
             ).start()
     if local:
         return _status_out()
+    if force_identical:
+        return start_scrape_run(
+            ScrapeRunRequest(filters=[], limit=0, source_key=key),
+            only_urls=urls,
+            keep_identical_urls=set(urls),
+        )
     return start_scrape_run(
         ScrapeRunRequest(filters=[], limit=0, source_key=key),
         only_urls=urls,

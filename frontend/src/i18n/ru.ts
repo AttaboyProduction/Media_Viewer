@@ -857,6 +857,8 @@ export const RU_TRANSLATIONS: Record<string, string> = {
   'Same post': 'Тот же пост',
   'Same file': 'Тот же файл',
   'Identical image': 'Идентичное изображение',
+  'Download anyway': 'Всё равно скачать',
+  'Download all identicals anyway': 'Всё равно скачать все идентичные',
   'Updated file': 'Обновлён файл',
   'Updated info': 'Обновлены данные',
 

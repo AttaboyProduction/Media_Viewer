@@ -1248,6 +1248,48 @@ class ScrapeLeftoverTests(unittest.TestCase):
         self.assertEqual(status.pending_urls, [identical])
         self.assertNotIn(have, status.pending_urls)
 
+    def test_download_anyway_targets_only_requested_identical_skips(self) -> None:
+        identical = ["https://gallery.test/post/2", "https://gallery.test/post/3"]
+        exact = "https://gallery.test/post/4"
+        status = pipeline.scrape_status
+        scrape_panels.activate(status, "site_a", "Site A")
+        status.skipped_items = [
+            *(SkippedItem(url=url, reason="identical") for url in identical),
+            SkippedItem(url=exact, reason="duplicate_hash"),
+        ]
+
+        with patch.object(scrape_api, "start_scrape_run") as start:
+            scrape_api.post_retry_skipped("site_a", "skipped", "identical", True)
+            self.assertEqual(start.call_args.kwargs["only_urls"], identical)
+            self.assertEqual(start.call_args.kwargs["keep_identical_urls"], set(identical))
+
+            scrape_api.post_retry_skipped("site_a", "skipped", "identical", True, identical[1])
+            self.assertEqual(start.call_args.kwargs["only_urls"], identical[1:])
+            self.assertEqual(start.call_args.kwargs["keep_identical_urls"], {identical[1]})
+
+            with self.assertRaises(HTTPException):
+                scrape_api.post_retry_skipped("site_a", "skipped", "identical", True, exact)
+            self.assertEqual(start.call_count, 2)
+
+    def test_download_anyway_bypasses_the_previously_merged_post_url(self) -> None:
+        url = "https://gallery.test/post/2"
+        job = _job([url])
+        job.keep_identical_urls = {url}
+        post = MagicMock(tags=[], posted_at=None)
+        db = MagicMock()
+        with (
+            patch.object(pipeline, "extract_post_id", return_value="2"),
+            patch.object(pipeline, "scrape_post_from_api", return_value=post),
+            patch.object(pipeline, "download_media") as download,
+            patch.object(pipeline, "upsert_post", return_value=MagicMock(settle_as="download", media=None)) as upsert,
+            patch.object(pipeline, "_complete_download") as complete,
+            patch.object(pipeline, "_download_error_attempts", return_value=1),
+        ):
+            result = pipeline._process_post_url(MagicMock(), db, job, url, {}, {url: 42})
+        self.assertEqual(result, "ok")
+        upsert.assert_called_once_with(db, post, download.return_value, keep_identical=True)
+        complete.assert_called_once_with(url)
+
     def test_retry_runs_only_skipped_and_errors(self) -> None:
         queued = "https://gallery.test/post/1"
         failed = "https://gallery.test/post/2"

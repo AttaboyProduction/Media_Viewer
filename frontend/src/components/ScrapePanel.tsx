@@ -662,10 +662,11 @@ export default function ScrapePanel({ onFinished }: { onFinished: () => void }) 
     panel: ScrapeSourcePanelData,
     which?: 'skipped' | 'errors' | 'cancelled',
     skipReason?: string,
+    downloadAnyway?: { url?: string },
   ) => {
     setError(null)
     try {
-      const next = await retryScrapeSkipped(panel.key, which, skipReason)
+      const next = await retryScrapeSkipped(panel.key, which, skipReason, downloadAnyway)
       queryClient.setQueryData(['scrape-status'], next)
     } catch (err) {
       setError(err instanceof Error ? err.message : t('Failed to retry files'))
@@ -1243,6 +1244,7 @@ export default function ScrapePanel({ onFinished }: { onFinished: () => void }) 
                 onClear={() => void clearQueues(panel)}
                 onClearList={(which, skipReason) => void clearQueues(panel, which, skipReason)}
                 onRetry={(which, skipReason) => void retryList(panel, which, skipReason)}
+                onDownloadIdentical={(url) => void retryList(panel, 'skipped', 'identical', { url })}
                 onRunQueue={() => void runQueue(panel)}
                 neverAutoRun={appSettings?.never_auto_run_scrape ?? false}
                 autoRetry={appSettings?.scrape_auto_retry ?? true}

@@ -85,6 +85,7 @@ function QueueSection({
   runTitle,
   onRun,
   nested = false,
+  extraAction,
   children,
 }: {
   title: string
@@ -101,6 +102,7 @@ function QueueSection({
   runTitle?: string
   onRun?: () => void
   nested?: boolean
+  extraAction?: ReactNode
   children?: ReactNode
 }) {
   return (
@@ -136,6 +138,7 @@ function QueueSection({
             {t('Retry')}
           </button>
         ) : null}
+        {extraAction}
         <button
           type="button"
           className="btn btn-small"
@@ -170,6 +173,7 @@ interface Props {
   onClear: () => void
   onClearList: (which: ScrapeListName, skipReason?: string) => void
   onRetry: (which?: ScrapeRetryWhich, skipReason?: string) => void
+  onDownloadIdentical: (url?: string) => void
   onRunQueue: () => void
   neverAutoRun: boolean
   onNeverAutoRunChange: (value: boolean) => void
@@ -196,6 +200,7 @@ export default function ScrapeSourcePanel({
   onClear,
   onClearList,
   onRetry,
+  onDownloadIdentical,
   onRunQueue,
   neverAutoRun,
   onNeverAutoRunChange,
@@ -449,6 +454,7 @@ export default function ScrapeSourcePanel({
                   const showLibraryDetail = reason === 'library_updated'
                   const showAlreadyInLibrarySubline = reason === 'already_have'
                   const open = skippedReasonOpen[reason] ?? false
+                  const canOverrideIdentical = !isLocal && panel.key !== 'unsupported'
                   return (
                     <QueueSection
                       key={reason}
@@ -476,6 +482,16 @@ export default function ScrapeSourcePanel({
                           : tf('Try only {reason} skips again. Other skip reasons stay.', { reason: label.toLowerCase() })
                       }
                       onRetry={() => onRetry('skipped', reason)}
+                      extraAction={canOverrideIdentical && group.some((item) => item.reason === 'identical') ? (
+                        <button
+                          type="button"
+                          className="btn btn-small"
+                          disabled={anyRunning || !isFormSource}
+                          onClick={() => onDownloadIdentical()}
+                        >
+                          {t('Download all identicals anyway')}
+                        </button>
+                      ) : null}
                     >
                       <ul className={queueListClass(group.length)}>
                         {group.map((item) => {
@@ -486,6 +502,16 @@ export default function ScrapeSourcePanel({
                           <li key={`${item.url}:${item.reason}:${item.detail || ''}`}>
                             <UrlLine url={item.url} />
                             <SkippedLibraryLink item={item} onOpen={onOpenLibraryMedia} />
+                            {canOverrideIdentical && item.reason === 'identical' ? (
+                              <button
+                                type="button"
+                                className="btn btn-small"
+                                disabled={anyRunning || !isFormSource}
+                                onClick={() => onDownloadIdentical(item.url)}
+                              >
+                                {t('Download anyway')}
+                              </button>
+                            ) : null}
                             {showLibraryDetail ? (
                               <span className="scrape-skipped-reason">
                                 {scrapeLibraryUpdatedLine(item)}

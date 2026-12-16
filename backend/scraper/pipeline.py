@@ -1008,11 +1008,14 @@ def _process_post_url(
         library_media_id_from_index,
     )
 
-    existing_id = (
-        library_media_id_from_index(library_index, post_url)
-        if library_index is not None
-        else library_media_id_for_scrape_url(db, post_url)
-    )
+    keep_identical = post_url in job.keep_identical_urls
+    existing_id = None
+    if not keep_identical:
+        existing_id = (
+            library_media_id_from_index(library_index, post_url)
+            if library_index is not None
+            else library_media_id_for_scrape_url(db, post_url)
+        )
     if existing_id is None and post_id and post_id in existing_posts:
         row = db.query(MediaItem).filter(MediaItem.source_post_id == post_id).first()
         existing_id = int(row.id) if row is not None else None
@@ -1092,7 +1095,10 @@ def _process_post_url(
             stored = download_media(post)
             if scrape_status.job_id != owner:
                 return "stop_cancel"
-            result = upsert_post(db, post, stored)
+            if keep_identical:
+                result = upsert_post(db, post, stored, keep_identical=True)
+            else:
+                result = upsert_post(db, post, stored)
             db.commit()
             if result.settle_as != "download":
                 _settle_existing_post(post_url, result)

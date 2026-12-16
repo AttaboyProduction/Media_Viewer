@@ -386,10 +386,15 @@ export function retryScrapeSkipped(
   source: string,
   which?: ScrapeRetryWhich,
   skipReason?: string,
+  downloadAnyway?: { url?: string },
 ) {
   const params = new URLSearchParams({ source })
   if (which) params.set('which', which)
   if (skipReason) params.set('skip_reason', skipReason)
+  if (downloadAnyway) {
+    params.set('force_identical', 'true')
+    if (downloadAnyway.url) params.set('url', downloadAnyway.url)
+  }
   return request<ScrapeStatus>(`/scrape/retry?${params}`, { method: 'POST' })
 }
 

@@ -24,6 +24,7 @@ class ScrapeJob:
     ignore_download_limit: bool = False
     # Each row is (mode, tag names). Every row must match (rows AND together).
     tag_constraints: list[tuple[str, list[str]]] = field(default_factory=list)
+    keep_identical_urls: set[str] = field(default_factory=set)
 
     @property
     def gallery_url(self) -> str:

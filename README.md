@@ -118,6 +118,8 @@ Gallery site metadata is not built into the core catalog. The repo tracks only [
 
 The queue gives failed or unavailable files up to three attempts per run, including failures while opening a file worker session. With **Never auto-run scrape** on, **Auto-retry failed downloads** (on by default) controls whether a manually started run retries. Turn it off to try each file once. Stop interrupts retries. Use Retry on Skipped, Errors, or Cancelled, and Run on Queue to scrape.
 
+Under **Skipped → Already in library**, use **Download anyway** to save an individual post skipped as identical, or **Download all identicals anyway** to retry every visually identical post in that source's list. Exact byte deduplication still applies.
+
 Gallery discovery prefers the site API. Gelbooru-compatible sites accept DAPI JSON and XML. Rule34.xyz uses its search API for Newest galleries and reads file formats, hosts, dates, and tags from post metadata. Browser listing remains available as a fallback and for Rule34.xyz Oldest. An optional `scraper.json` beside each manifest selects the protocol and page size. Complete API listing records and resolved tag categories are reused within the job. The browser starts on demand.
 
 CLI scrape (URL must match an *installed* adapter site):
