@@ -24,6 +24,7 @@ from backend.app.services.duplicate_service import (
     resolve_duplicate,
 )
 from backend.app.services.media_service import build_media_summary
+from backend.app.services.media_group_service import create_group
 from backend.app.services.hash_service import classify_distance, classify_video_hash, find_earlier_phash_match
 
 BASE_TIME = datetime(2026, 1, 1, 12, 0, 0)
@@ -227,6 +228,22 @@ class HandMarkTests(DuplicateHarness):
 
 
 class KeepMembersTests(DuplicateHarness):
+    def test_keep_all_accepts_pair_when_only_primary_is_in_a_collection(self):
+        primary = self._add("p")
+        collected = self._add("c", duplicate_of=primary, kind="similar")
+        other = self._add("o", duplicate_of=primary, kind="similar")
+        create_group(self.db, [primary.id, collected.id])
+
+        review = list_duplicates(db=self.db)
+        scope = [item.id for item in review.similar[0].items]
+        self.assertEqual(scope, [primary.id, other.id])
+        keep_group_members(self.db, scope, scope)
+
+        self.assertEqual(other.duplicate_kind, "dismissed")
+        self.assertFalse(other.is_discarded)
+        self.assertEqual(collected.duplicate_kind, "similar")
+        self.assertEqual(list_duplicates(db=self.db).similar, [])
+
     def test_keep_selected_discards_the_rest_of_the_card(self):
         primary = self._add("p")
         keep = self._add("k", duplicate_of=primary, kind="identical")

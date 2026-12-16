@@ -121,7 +121,7 @@ def group_for_media(db: Session, media_id: int) -> DuplicateGroupOut | None:
         if primary_id == media.id
         else db.query(MediaItem).filter(MediaItem.id == primary_id).first()
     )
-    if primary is None:
+    if primary is None or primary.is_discarded:
         return None
     members = _children(db, primary.id)
     for child in members:
@@ -143,15 +143,9 @@ def group_for_media(db: Session, media_id: int) -> DuplicateGroupOut | None:
         and item.duplicate_kind != DISMISSED_KIND
         and not (groups_of.get(item.id, set()) & primary_groups)
     ]
-    items = ([] if primary.is_discarded or primary_groups else [primary]) + visible
-    if len(items) < 2:
+    if not visible:
         return None
-    return DuplicateGroupOut(
-        primary_id=primary.id,
-        items=build_media_summaries(
-            db, items, display_tag_aliases=get_display_tag_aliases()
-        ),
-    )
+    return _group_out(db, primary, visible)
 
 
 def unlink_duplicate(db: Session, media_id: int) -> MediaItem:
