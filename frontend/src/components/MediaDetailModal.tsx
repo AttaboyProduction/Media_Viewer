@@ -532,17 +532,6 @@ export default function MediaDetailModal({
     return media.source_post_id
   })()
   const displayNumber = numbering === 'db' ? String(media.id) : sourceNumber
-  const canonicalSourceUrl = (() => {
-    if (media.source_post_id.startsWith('loc_')) return null
-    const primary = sourceUrls[0]
-    if (!primary) return null
-    try {
-      const origin = new URL(primary).origin
-      return `${origin}/post/${media.source_post_id}`
-    } catch {
-      return null
-    }
-  })()
   const addUrl = () => {
     const trimmed = newUrl.trim()
     if (!trimmed) return
@@ -938,7 +927,7 @@ export default function MediaDetailModal({
                       <>
                         <span className="source-url-main">
                           <a
-                            href={url === primaryUrl && canonicalSourceUrl ? canonicalSourceUrl : url}
+                            href={url}
                             target="_blank"
                             rel="noreferrer"
                             className="source-url"

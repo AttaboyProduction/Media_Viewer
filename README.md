@@ -262,6 +262,8 @@ One row per scraped (or imported) file.
 
 ### `media_source_urls`
 
+Each source link in media detail opens the URL displayed in the list.
+
 Additional post URLs for the same file (different sites or mirrors).
 
 | Column | Type | Description |
