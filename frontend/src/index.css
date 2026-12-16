@@ -1021,6 +1021,10 @@ tr.drop-guide-after td {
   padding: 1rem;
 }
 
+body:has(.resolve-duplicates-overlay) .confirm-backdrop {
+  z-index: 310;
+}
+
 .confirm-dialog {
   background: var(--bg-surface);
   border: 1px solid var(--border);

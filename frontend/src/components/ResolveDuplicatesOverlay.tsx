@@ -116,7 +116,7 @@ export default function ResolveDuplicatesOverlay({ onClose }: { onClose: () => v
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return
-      if (document.querySelector('.modal-backdrop-elevated')) return
+      if (document.querySelector('.modal-backdrop-elevated, .confirm-backdrop')) return
       // Capture + stop so Viewer page ←/→ behind this overlay never runs.
       event.preventDefault()
       event.stopPropagation()

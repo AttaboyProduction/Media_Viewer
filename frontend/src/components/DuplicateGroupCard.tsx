@@ -3,6 +3,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 
 import { keepDuplicates, mergeDuplicates, resolveDuplicate, createMediaGroup } from '../api/client'
+import { useConfirm } from '../context/ConfirmContext'
 import type { DuplicateGroup, MediaItem } from '../types'
 import ContentHideMedia from './ContentHideMedia'
 import MediaCardThumb from './MediaCardThumb'
@@ -70,6 +71,7 @@ export default function DuplicateGroupCard({
   wizard?: boolean
 }) {
   const queryClient = useQueryClient()
+  const { confirm } = useConfirm()
   const [keepId, setKeepId] = useState(() => largestDuplicateId(group.items))
   const rated = useMemo(
     () => group.items.filter((item) => item.rating.my_rating != null),
@@ -142,7 +144,17 @@ export default function DuplicateGroupCard({
     })
   }
 
-  const autoResolveLarger = () => mergeInto(largestDuplicateId(group.items))
+  const autoResolveLarger = async () => {
+    const targetId = largestDuplicateId(group.items)
+    if (await confirm({
+      title: t('Auto-resolve (keep larger)'),
+      message: t('Keep the largest file, merge the group’s tags and source links into it, and discard the other files?'),
+      confirmLabel: t('Auto-resolve (keep larger)'),
+      danger: true,
+    })) {
+      mergeInto(targetId)
+    }
+  }
 
   return (
     <div className="duplicate-group">
